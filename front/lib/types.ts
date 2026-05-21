@@ -32,8 +32,17 @@ export interface AuthResponse {
 
 export interface TokenResponse {
   accessToken: string
-  tokenType: string
-  expiresIn: number
+  accessTokenExpiresInSeconds: number
+  refreshToken: string
+  refreshTokenExpiresInSeconds: number
+  memberId?: number
+  role?: "ROLE_BUYER" | "ROLE_SELLER" | string
+}
+
+export interface GoogleAuthorizationResponse {
+  authorizationUrl: string
+  state: string
+  expiresInSeconds: number
 }
 
 export interface LoginRequest {
@@ -54,9 +63,10 @@ export interface ApiResponse<T> {
 }
 
 export interface ApiHeader {
-  successful: boolean
+  successful?: boolean
+  isSuccessful?: boolean
   message: string
-  resultCode: number
+  resultCode?: number
 }
 
 export interface Post {
@@ -107,4 +117,75 @@ export interface PostCommentRequest {
   postId : number
   parentId : number | null
   content : string
+}
+
+export interface ProductSummary {
+  productId: number
+  sellerId: number
+  name: string
+  description: string
+  artist: string | null
+  height: string
+  width: string
+  shape: string
+  material: string
+  tags: string[]
+  price: number
+  status: "IMAGE_PENDING" | "ACTIVE" | "IMAGE_FAILED"
+  mainImageKey: string | null
+  mainImageUrl: string | null
+  thumbnailImageKeys: string[]
+  thumbnailImageUrls: string[]
+  detailImageKeys: string[]
+  detailImageUrls: string[]
+  createdAt: string
+}
+
+export interface ProductListResponse {
+  hasNext: boolean
+  contents: ProductSummary[]
+}
+
+export interface ProductsParams {
+  page?: number
+  size?: number
+  q?: string
+  tag?: string
+  artist?: string
+}
+
+export interface PresignedUploadResponse {
+  uploadUrl: string
+  fileKey: string
+  expiresInSeconds: number
+}
+
+export interface ProductCreateRequest {
+  sellerId: number
+  name: string
+  description: string
+  height: string
+  width: string
+  shape: string
+  material: string
+  tags: string[]
+  price: number
+  mainImageKey: string
+  detailImageKeys: string[]
+}
+
+export interface ProductCreateResponse {
+  productId: number
+  sellerId: number
+  name: string
+  description: string
+  height: string
+  width: string
+  shape: string
+  material: string
+  tags: string[]
+  price: number
+  status: "IMAGE_PENDING" | "ACTIVE" | "IMAGE_FAILED"
+  mainImageKey: string
+  detailImageKeys: string[]
 }

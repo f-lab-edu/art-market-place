@@ -11,6 +11,14 @@ public record ProductCreateRequest(
         @NotNull(message = "Seller ID is required")
         Long sellerId,
 
+        @NotBlank(message = "Product name is required")
+        @Size(max = 200, message = "Product name must be 200 characters or fewer")
+        String name,
+
+        @NotBlank(message = "Description is required")
+        @Size(max = 2000, message = "Description must be 2000 characters or fewer")
+        String description,
+
         @NotBlank(message = "Height is required")
         @Size(max = 100, message = "Height must be 100 characters or fewer")
         String height,

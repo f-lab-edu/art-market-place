@@ -2,9 +2,10 @@ package com.woobeee.artmarketplace.auth.service;
 
 import com.woobeee.artmarketplace.auth.config.GoogleOauthProperties;
 import com.woobeee.artmarketplace.auth.service.dto.GoogleTokenExchangeResponse;
-import lombok.RequiredArgsConstructor;
+import java.time.Duration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -13,10 +14,16 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
-@RequiredArgsConstructor
 public class GoogleOauthRestClient implements GoogleOauthClient {
     private final GoogleOauthProperties googleOauthProperties;
-    private final RestClient restClient = RestClient.builder().build();
+    private final RestClient restClient;
+
+    public GoogleOauthRestClient(GoogleOauthProperties googleOauthProperties) {
+        this.googleOauthProperties = googleOauthProperties;
+        this.restClient = RestClient.builder()
+                .requestFactory(requestFactory(googleOauthProperties))
+                .build();
+    }
 
     @Override
     public GoogleTokenExchangeResponse exchangeAuthorizationCode(String code, String codeVerifier) {
@@ -48,5 +55,12 @@ public class GoogleOauthRestClient implements GoogleOauthClient {
                     exception
             );
         }
+    }
+
+    private SimpleClientHttpRequestFactory requestFactory(GoogleOauthProperties properties) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(properties.getConnectTimeoutSeconds()));
+        requestFactory.setReadTimeout(Duration.ofSeconds(properties.getReadTimeoutSeconds()));
+        return requestFactory;
     }
 }

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import {Search, Menu, Home, Sun, Moon, Github, Mail, LogIn, Instagram} from "lucide-react"
+import {Search, Menu, Home, Sun, Moon, Github, Mail, LogIn, PackagePlus, Newspaper} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useTheme } from "next-themes"
@@ -52,7 +52,7 @@ export default function Header({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
-  const { user, loading } = useAuth() // Updated usage
+  const { user, loading, isAuthenticated, isSeller } = useAuth() // Updated usage
 
   // ▼ 언어 상태 추가 (ko-KR / en-US)
   const [lang, setLang] = useState<"ko-KR" | "en-US">("ko-KR")
@@ -120,9 +120,16 @@ export default function Header({
             </Button>
 
             <Button variant="ghost" asChild className="flex items-center gap-2 font-semibold">
-              <Link href="/blog">
+              <Link href="/">
                 <Home className="h-5 w-5" />
-                <span className="hidden sm:inline">HOME</span>
+                <span className="hidden sm:inline">마켓플레이스</span>
+              </Link>
+            </Button>
+
+            <Button variant="ghost" asChild className="flex items-center gap-2 font-semibold">
+              <Link href="/blog">
+                <Newspaper className="h-5 w-5" />
+                <span className="hidden sm:inline">블로그홈</span>
               </Link>
             </Button>
           </div>
@@ -170,12 +177,21 @@ export default function Header({
               </a>
             </Button>
 
+            {isSeller ? (
+                <Button variant="outline" asChild className="flex items-center gap-2">
+                  <Link href="/products/new">
+                    <PackagePlus className="h-4 w-4" />
+                    <span className="hidden sm:inline">상품등록</span>
+                  </Link>
+                </Button>
+            ) : null}
+
             {/* 로그인/사용자 메뉴 */}
             {loading ? (
                 <div className="h-8 w-8 rounded-full bg-muted animate-pulse" />
             ) : user ? (
                 <UserMenu />
-            ) : localStorage.getItem("accessToken") ? (
+            ) : isAuthenticated ? (
                 <Button variant="ghost" asChild className="flex items-center gap-2">
                   <Link href="/logout">
                     <LogIn className="h-4 w-4" />

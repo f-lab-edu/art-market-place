@@ -5,7 +5,10 @@ import com.woobeee.artmarketplace.auth.api.request.TokenIssueRequest;
 import com.woobeee.artmarketplace.auth.api.request.TokenRefreshRequest;
 import com.woobeee.artmarketplace.auth.api.response.TokenResponse;
 import com.woobeee.artmarketplace.auth.exception.AuthRestControllerAdvice;
+import com.woobeee.artmarketplace.auth.repository.BuyerRepository;
+import com.woobeee.artmarketplace.auth.repository.SellerRepository;
 import com.woobeee.artmarketplace.auth.service.TokenService;
+import com.woobeee.artmarketplace.auth.token.TokenStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -33,10 +36,19 @@ class TokenGenerateControllerTest {
     @MockitoBean
     private TokenService tokenService;
 
+    @MockitoBean
+    private TokenStore tokenStore;
+
+    @MockitoBean
+    private BuyerRepository buyerRepository;
+
+    @MockitoBean
+    private SellerRepository sellerRepository;
+
     @Test
     void issueReturnsTokenResponse() throws Exception {
         TokenIssueRequest request = new TokenIssueRequest(7L, "ROLE_BUYER", "web");
-        TokenResponse tokenResponse = new TokenResponse("issued-access", 900, "issued-refresh", 2_592_000);
+        TokenResponse tokenResponse = new TokenResponse("issued-access", 900, "issued-refresh", 2_592_000, 7L, "ROLE_BUYER");
         when(tokenService.issue(7L, "ROLE_BUYER", "web", "192.0.2.10")).thenReturn(tokenResponse);
 
         mockMvc.perform(post("/api/auth/access-tokens")
@@ -47,7 +59,9 @@ class TokenGenerateControllerTest {
                 .andExpect(jsonPath("$.header.isSuccessful").value(true))
                 .andExpect(jsonPath("$.header.message").value("Token issued"))
                 .andExpect(jsonPath("$.data.accessToken").value("issued-access"))
-                .andExpect(jsonPath("$.data.refreshToken").value("issued-refresh"));
+                .andExpect(jsonPath("$.data.refreshToken").value("issued-refresh"))
+                .andExpect(jsonPath("$.data.memberId").value(7))
+                .andExpect(jsonPath("$.data.role").value("ROLE_BUYER"));
 
         verify(tokenService).issue(7L, "ROLE_BUYER", "web", "192.0.2.10");
     }
@@ -55,7 +69,7 @@ class TokenGenerateControllerTest {
     @Test
     void refreshReturnsTokenResponse() throws Exception {
         TokenRefreshRequest request = new TokenRefreshRequest("refresh-token", "ios");
-        TokenResponse tokenResponse = new TokenResponse("new-access", 900, "new-refresh", 2_592_000);
+        TokenResponse tokenResponse = new TokenResponse("new-access", 900, "new-refresh", 2_592_000, 9L, "ROLE_SELLER");
         when(tokenService.refresh("refresh-token", "ios", "203.0.113.20")).thenReturn(tokenResponse);
 
         mockMvc.perform(post("/api/auth/refresh-tokens")
@@ -66,7 +80,9 @@ class TokenGenerateControllerTest {
                 .andExpect(jsonPath("$.header.isSuccessful").value(true))
                 .andExpect(jsonPath("$.header.message").value("Token refreshed"))
                 .andExpect(jsonPath("$.data.accessToken").value("new-access"))
-                .andExpect(jsonPath("$.data.refreshToken").value("new-refresh"));
+                .andExpect(jsonPath("$.data.refreshToken").value("new-refresh"))
+                .andExpect(jsonPath("$.data.memberId").value(9))
+                .andExpect(jsonPath("$.data.role").value("ROLE_SELLER"));
 
         verify(tokenService).refresh("refresh-token", "ios", "203.0.113.20");
     }

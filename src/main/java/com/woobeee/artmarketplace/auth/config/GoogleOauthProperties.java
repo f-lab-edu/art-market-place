@@ -29,4 +29,8 @@ public class GoogleOauthProperties {
     private String scope = "openid email profile";
 
     private long authorizationStateTtlSeconds = 600;
+
+    private long connectTimeoutSeconds = 5;
+
+    private long readTimeoutSeconds = 10;
 }

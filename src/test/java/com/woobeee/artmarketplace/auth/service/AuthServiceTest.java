@@ -146,7 +146,7 @@ class AuthServiceTest {
             return buyer;
         });
         when(tokenService.issue(11L, "ROLE_BUYER", "ios", "127.0.0.1"))
-                .thenReturn(new TokenResponse("access", 900, "refresh", 2_592_000));
+                .thenReturn(new TokenResponse("access", 900, "refresh", 2_592_000, 11L, "ROLE_BUYER"));
 
         TokenResponse response = authService.completeGoogleAuthorization(request, "127.0.0.1");
 

@@ -28,10 +28,11 @@ art-market-place
 
 ### `product`
 
-상품 등록과 상품 이미지 업로드/복구를 담당한다.
+상품 목록 조회, 상품 등록과 상품 이미지 업로드/복구를 담당한다.
 
 - Controller: `ProductController`
 - Service: `ProductService`, `ProductImageStorageService`
+- Repository: 단순 CRUD는 Spring Data JPA, 커스텀 목록 조회는 QueryDSL fragment
 - Entity: `Product`, `ProductImage`, `ProductTag`, `Tag`
 - Event: 이미지 등록 후 스토리지 이동 처리를 위한 이벤트 리스너
 - Storage: S3 호환 스토리지 설정과 Presigned URL 생성
@@ -42,6 +43,7 @@ art-market-place
 
 - Controller: `PostController`, `CategoryController`, `CommentController`, `LikeController`
 - Service: 각 도메인별 interface/implementation 분리
+- Repository: 단순 CRUD는 Spring Data JPA, 검색/집계 조회는 QueryDSL fragment
 - Entity: `Post`, `Category`, `Comment`, `Like`
 - Support: 페이징, Redis 지원, 업로드 진행 스트림
 
@@ -51,12 +53,20 @@ art-market-place
 
 - `AccessTokenLoginIdHeaderFilter`: access token 기반 loginId 헤더 주입
 - `MutableHttpServletRequest`: 요청 헤더 조작을 위한 wrapper
+- `CorsConfig`: `/api/**` 요청에 대해 로컬 프론트 개발 서버와 운영 도메인의 CORS를 허용
+- `QuerydslConfig`: 커스텀 조회 구현에서 사용할 `JPAQueryFactory` 제공
 
 ## 데이터 저장소
 
 - PostgreSQL: JPA 영속성 저장소
 - Redis: 토큰, OAuth state, 세션/캐시성 데이터
 - S3/MinIO: 상품 이미지와 블로그 첨부 파일 저장소
+
+## 쿼리 구현 규칙
+
+- 문자열 기반 JPQL/SQL `@Query`는 repository에서 사용하지 않는다.
+- 단순 조회는 Spring Data JPA 파생 메서드로 유지한다.
+- 동적 조건, 집계, 조인/서브쿼리가 필요한 조회는 QueryDSL repository fragment로 구현한다.
 
 ## 주요 흐름
 
@@ -75,6 +85,15 @@ art-market-place
 3. 상품 등록 시 temp image key를 함께 전달한다.
 4. 트랜잭션 커밋 이후 이미지가 상품 경로로 이동된다.
 5. 실패한 이미지 이동은 복구 API로 재시도한다.
+
+### 상품 목록 흐름
+
+1. 클라이언트가 `GET /api/products`로 page, size, q, artist, tag 조건을 전달한다.
+2. 서버는 active 상품만 최신순으로 조회한다.
+3. q 조건은 상품명, 상품설명, 상품 치수/형태/재료, 판매자 nickname, 태그명 기준으로 통합 검색한다.
+4. artist 조건은 판매자 nickname 기준으로 필터링하고, tag 조건은 태그명 기준으로 필터링한다.
+5. 상품 이미지, 태그, 판매자 nickname을 batch 조회해 목록 응답으로 조합한다.
+6. 이미지 object key는 보관용으로 유지하고, 브라우저 렌더링에는 S3/MinIO presigned download URL을 내려준다.
 
 ### 블로그 흐름
 

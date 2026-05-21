@@ -6,6 +6,7 @@ import com.woobeee.artmarketplace.product.api.request.ProductCreateRequest;
 import com.woobeee.artmarketplace.product.api.request.ProductImageRecoveryRequest;
 import com.woobeee.artmarketplace.product.api.response.ProductCreateResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductImageRecoveryResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductListResponse;
 import com.woobeee.artmarketplace.product.entity.Product;
 import com.woobeee.artmarketplace.product.entity.ProductImage;
 import com.woobeee.artmarketplace.product.entity.ProductImageType;
@@ -28,6 +29,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -67,9 +70,52 @@ class ProductServiceTest {
     private ProductService productService;
 
     @Test
+    void getProductsReturnsActiveProductsWithSellerNicknameImagesAndTags() {
+        Product product = productWithId(99L);
+        product.activate();
+        Seller seller = Seller.create("google-sub", "seller@example.com", "artist-nick", true, true, null);
+        ReflectionTestUtils.setField(seller, "id", 7L);
+        ProductImage mainImage = ProductImage.create(99L, "products/99/main.jpg", ProductImageType.MAIN, 0);
+        ProductImage detailImage = ProductImage.create(99L, "products/99/detail.jpg", ProductImageType.DETAIL, 1);
+        ProductTag productTag = ProductTag.create(99L, 11L);
+        Tag tag = tagWithId("oil", 11L);
+
+        when(productRepository.searchActiveProducts("canvas", "artist", "oil", PageRequest.of(0, 16)))
+                .thenReturn(new PageImpl<>(List.of(product), PageRequest.of(0, 16), 17));
+        when(sellerRepository.findAllById(List.of(7L))).thenReturn(List.of(seller));
+        when(productImageRepository.findByProductIdInOrderByProductIdAscSortOrderAsc(List.of(99L)))
+                .thenReturn(List.of(mainImage, detailImage));
+        when(productTagRepository.findByProductIdIn(List.of(99L))).thenReturn(List.of(productTag));
+        when(tagRepository.findAllById(List.of(11L))).thenReturn(List.of(tag));
+        when(productImageStorageService.createPresignedDownloadUrl("products/99/main.jpg"))
+                .thenReturn("http://localhost:9000/woobeee/products/99/main.jpg?signature=main");
+        when(productImageStorageService.createPresignedDownloadUrl("products/99/detail.jpg"))
+                .thenReturn("http://localhost:9000/woobeee/products/99/detail.jpg?signature=detail");
+
+        ProductListResponse response = productService.getProducts(0, 16, " canvas ", " oil ", " artist ");
+
+        assertThat(response.hasNext()).isTrue();
+        assertThat(response.contents()).hasSize(1);
+        assertThat(response.contents().get(0).productId()).isEqualTo(99L);
+        assertThat(response.contents().get(0).sellerId()).isEqualTo(7L);
+        assertThat(response.contents().get(0).name()).isEqualTo("Blue Garden");
+        assertThat(response.contents().get(0).description()).isEqualTo("A calm blue garden painting.");
+        assertThat(response.contents().get(0).artist()).isEqualTo("artist-nick");
+        assertThat(response.contents().get(0).tags()).containsExactly("oil");
+        assertThat(response.contents().get(0).mainImageKey()).isEqualTo("products/99/main.jpg");
+        assertThat(response.contents().get(0).mainImageUrl())
+                .isEqualTo("http://localhost:9000/woobeee/products/99/main.jpg?signature=main");
+        assertThat(response.contents().get(0).detailImageKeys()).containsExactly("products/99/detail.jpg");
+        assertThat(response.contents().get(0).detailImageUrls())
+                .containsExactly("http://localhost:9000/woobeee/products/99/detail.jpg?signature=detail");
+    }
+
+    @Test
     void createProductSavesProductImagesTagsAndPublishesStorageEvent() {
         ProductCreateRequest request = new ProductCreateRequest(
                 7L,
+                " Blue Garden ",
+                " A calm blue garden painting. ",
                 " 120cm ",
                 " 80cm ",
                 " rectangle ",
@@ -106,6 +152,8 @@ class ProductServiceTest {
         verify(productRepository).saveAndFlush(productCaptor.capture());
         Product savedProduct = productCaptor.getValue();
         assertThat(savedProduct.getSellerId()).isEqualTo(7L);
+        assertThat(savedProduct.getName()).isEqualTo("Blue Garden");
+        assertThat(savedProduct.getDescription()).isEqualTo("A calm blue garden painting.");
         assertThat(savedProduct.getHeight()).isEqualTo("120cm");
         assertThat(savedProduct.getWidth()).isEqualTo("80cm");
         assertThat(savedProduct.getShape()).isEqualTo("rectangle");
@@ -143,6 +191,8 @@ class ProductServiceTest {
                 .containsEntry("temp/products/uuid/detail.jpg", "products/99/uuid/detail.jpg");
 
         assertThat(response.productId()).isEqualTo(99L);
+        assertThat(response.name()).isEqualTo("Blue Garden");
+        assertThat(response.description()).isEqualTo("A calm blue garden painting.");
         assertThat(response.status()).isEqualTo(ProductStatus.IMAGE_PENDING);
         assertThat(response.tags()).containsExactly("oil", "modern");
         assertThat(response.mainImageKey()).isEqualTo("products/99/uuid/main.jpg");
@@ -247,6 +297,8 @@ class ProductServiceTest {
     private ProductCreateRequest createSimpleRequest() {
         return new ProductCreateRequest(
                 7L,
+                "Blue Garden",
+                "A calm blue garden painting.",
                 "120cm",
                 "80cm",
                 "rectangle",
@@ -261,6 +313,8 @@ class ProductServiceTest {
     private Product productWithId(Long id) {
         Product product = Product.create(
                 7L,
+                "Blue Garden",
+                "A calm blue garden painting.",
                 "120cm",
                 "80cm",
                 "rectangle",

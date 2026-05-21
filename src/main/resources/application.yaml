@@ -13,6 +13,8 @@ oauth:
     token-uri: https://oauth2.googleapis.com/token
     scope: openid email profile
     authorization-state-ttl-seconds: 600
+    connect-timeout-seconds: 5
+    read-timeout-seconds: 10
 
 storage:
   s3:
@@ -42,7 +44,7 @@ spring:
         highlight_sql: true
         auto_quote_keyword: true
         hbm2ddl:
-          auto: validate
+          auto: update
 
   datasource:
     url: jdbc:postgresql://localhost:9432/market

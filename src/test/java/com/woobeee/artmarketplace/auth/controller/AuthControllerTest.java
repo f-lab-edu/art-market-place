@@ -8,7 +8,10 @@ import com.woobeee.artmarketplace.auth.api.response.GoogleAuthorizationResponse;
 import com.woobeee.artmarketplace.auth.api.response.TokenResponse;
 import com.woobeee.artmarketplace.auth.entity.MemberType;
 import com.woobeee.artmarketplace.auth.exception.AuthRestControllerAdvice;
+import com.woobeee.artmarketplace.auth.repository.BuyerRepository;
+import com.woobeee.artmarketplace.auth.repository.SellerRepository;
 import com.woobeee.artmarketplace.auth.service.AuthService;
+import com.woobeee.artmarketplace.auth.token.TokenStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -35,6 +38,15 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private TokenStore tokenStore;
+
+    @MockitoBean
+    private BuyerRepository buyerRepository;
+
+    @MockitoBean
+    private SellerRepository sellerRepository;
 
     @Test
     void signupBuyerReturnsAuthorizationResponse() throws Exception {
@@ -83,7 +95,7 @@ class AuthControllerTest {
     @Test
     void completeGoogleAuthorizationReturnsTokenResponse() throws Exception {
         GoogleAuthorizationCallbackRequest request = new GoogleAuthorizationCallbackRequest("auth-code", "state-123");
-        TokenResponse tokenResponse = new TokenResponse("access-77", 900, "refresh-77", 2_592_000);
+        TokenResponse tokenResponse = new TokenResponse("access-77", 900, "refresh-77", 2_592_000, 77L, "ROLE_BUYER");
         when(authService.completeGoogleAuthorization(eq(request), eq("10.0.0.5"))).thenReturn(tokenResponse);
 
         mockMvc.perform(post("/api/auth/callback-google")
@@ -94,7 +106,9 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.header.isSuccessful").value(true))
                 .andExpect(jsonPath("$.header.message").value("Google authorization completed"))
                 .andExpect(jsonPath("$.data.accessToken").value("access-77"))
-                .andExpect(jsonPath("$.data.refreshToken").value("refresh-77"));
+                .andExpect(jsonPath("$.data.refreshToken").value("refresh-77"))
+                .andExpect(jsonPath("$.data.memberId").value(77))
+                .andExpect(jsonPath("$.data.role").value("ROLE_BUYER"));
 
         verify(authService).completeGoogleAuthorization(request, "10.0.0.5");
     }

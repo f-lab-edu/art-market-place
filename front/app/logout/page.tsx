@@ -14,7 +14,7 @@ export default function LogoutPage() {
         } finally {
             router.replace("/") // 또는 "/login"
         }
-    }, [router])
+    }, [logout, router])
 
     return (
         <main className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground">

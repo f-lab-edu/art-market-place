@@ -1,10 +1,13 @@
 package com.woobeee.artmarketplace.product.service;
 
+import com.woobeee.artmarketplace.auth.entity.Seller;
 import com.woobeee.artmarketplace.auth.repository.SellerRepository;
 import com.woobeee.artmarketplace.product.api.request.ProductCreateRequest;
 import com.woobeee.artmarketplace.product.api.request.ProductImageRecoveryRequest;
 import com.woobeee.artmarketplace.product.api.response.ProductCreateResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductImageRecoveryResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductListResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductSummaryResponse;
 import com.woobeee.artmarketplace.product.entity.Product;
 import com.woobeee.artmarketplace.product.entity.ProductImage;
 import com.woobeee.artmarketplace.product.entity.ProductImageType;
@@ -22,8 +25,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,6 +48,53 @@ public class ProductService {
     private final ProductImageStorageService productImageStorageService;
     private final ApplicationEventPublisher applicationEventPublisher;
 
+    @Transactional(readOnly = true)
+    public ProductListResponse getProducts(int page, int size, String q, String tag, String artist) {
+        int pageNumber = Math.max(page, 0);
+        int pageSize = Math.max(1, Math.min(size, 50));
+        Page<Product> productPage = productRepository.searchActiveProducts(
+                normalizeNullableText(q),
+                normalizeNullableText(artist),
+                normalizeNullableText(tag),
+                PageRequest.of(pageNumber, pageSize)
+        );
+        List<Product> products = productPage.getContent();
+        if (products.isEmpty()) {
+            return new ProductListResponse(productPage.hasNext(), List.of());
+        }
+
+        List<Long> productIds = products.stream()
+                .map(Product::getId)
+                .toList();
+        List<Long> sellerIds = products.stream()
+                .map(Product::getSellerId)
+                .distinct()
+                .toList();
+
+        Map<Long, String> artistBySellerId = sellerRepository.findAllById(sellerIds).stream()
+                .collect(Collectors.toMap(Seller::getId, Seller::getNickname));
+        Map<Long, List<ProductImage>> imagesByProductId = productImageRepository
+                .findByProductIdInOrderByProductIdAscSortOrderAsc(productIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        ProductImage::getProductId,
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+        Map<Long, List<String>> tagsByProductId = getTagsByProductId(productIds);
+
+        List<ProductSummaryResponse> contents = products.stream()
+                .map(product -> toSummaryResponse(
+                        product,
+                        artistBySellerId.get(product.getSellerId()),
+                        imagesByProductId.getOrDefault(product.getId(), List.of()),
+                        tagsByProductId.getOrDefault(product.getId(), List.of())
+                ))
+                .toList();
+
+        return new ProductListResponse(productPage.hasNext(), contents);
+    }
+
     @Transactional
     public ProductCreateResponse createProduct(ProductCreateRequest request) {
         String mainImageKey = request.mainImageKey().trim();
@@ -55,6 +108,8 @@ public class ProductService {
 
         Product product = productRepository.saveAndFlush(Product.create(
                 request.sellerId(),
+                request.name().trim(),
+                request.description().trim(),
                 request.height().trim(),
                 request.width().trim(),
                 request.shape().trim(),
@@ -76,6 +131,8 @@ public class ProductService {
         return new ProductCreateResponse(
                 product.getId(),
                 product.getSellerId(),
+                product.getName(),
+                product.getDescription(),
                 product.getHeight(),
                 product.getWidth(),
                 product.getShape(),
@@ -213,5 +270,82 @@ public class ProductService {
                 .map(String::trim)
                 .distinct()
                 .toList();
+    }
+
+    private String normalizeNullableText(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+
+        return value.trim();
+    }
+
+    private Map<Long, List<String>> getTagsByProductId(List<Long> productIds) {
+        List<ProductTag> productTags = productTagRepository.findByProductIdIn(productIds);
+        if (productTags.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, String> tagNameById = new HashMap<>();
+        tagRepository.findAllById(productTags.stream()
+                        .map(ProductTag::getTagId)
+                        .distinct()
+                        .toList())
+                .forEach(tag -> tagNameById.put(tag.getId(), tag.getName()));
+
+        Map<Long, List<String>> tagsByProductId = new LinkedHashMap<>();
+        for (ProductTag productTag : productTags) {
+            String tagName = tagNameById.get(productTag.getTagId());
+            if (!StringUtils.hasText(tagName)) {
+                continue;
+            }
+
+            tagsByProductId
+                    .computeIfAbsent(productTag.getProductId(), ignored -> new ArrayList<>())
+                    .add(tagName);
+        }
+
+        return tagsByProductId;
+    }
+
+    private ProductSummaryResponse toSummaryResponse(
+            Product product,
+            String artist,
+            List<ProductImage> images,
+            List<String> tags
+    ) {
+        String mainImageKey = images.stream()
+                .filter(image -> image.getType() == ProductImageType.MAIN)
+                .map(ProductImage::getFileKey)
+                .findFirst()
+                .orElse(null);
+        List<String> detailImageKeys = images.stream()
+                .filter(image -> image.getType() == ProductImageType.DETAIL)
+                .map(ProductImage::getFileKey)
+                .toList();
+
+        return new ProductSummaryResponse(
+                product.getId(),
+                product.getSellerId(),
+                product.getName(),
+                product.getDescription(),
+                artist,
+                product.getHeight(),
+                product.getWidth(),
+                product.getShape(),
+                product.getMaterial(),
+                tags,
+                product.getPrice(),
+                product.getStatus(),
+                mainImageKey,
+                productImageStorageService.createPresignedDownloadUrl(mainImageKey),
+                List.of(),
+                List.of(),
+                detailImageKeys,
+                detailImageKeys.stream()
+                        .map(productImageStorageService::createPresignedDownloadUrl)
+                        .toList(),
+                product.getCreatedAt()
+        );
     }
 }

@@ -7,16 +7,18 @@ import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import GoogleAuthButton from "@/components/auth/google-auth-button"
 import { useAuth } from "@/hooks/use-auth"
+import { useState } from "react"
 
 export default function LoginPage() {
-    const { user, loading } = useAuth()
+    const { user, loading, isAuthenticated } = useAuth()
     const router = useRouter()
+    const [memberType, setMemberType] = useState<"BUYER" | "SELLER">("BUYER")
 
     useEffect(() => {
-        if (user && !loading) {
-            router.push("/blog")
+        if ((user || isAuthenticated) && !loading) {
+            router.push("/")
         }
-    }, [user, loading, router])
+    }, [user, isAuthenticated, loading, router])
 
     if (loading) {
         return (
@@ -26,7 +28,7 @@ export default function LoginPage() {
         )
     }
 
-    if (user) {
+    if (user || isAuthenticated) {
         return null // 리다이렉트 중
     }
 
@@ -35,9 +37,9 @@ export default function LoginPage() {
             <div className="w-full max-w-md space-y-6">
                 {/* 뒤로가기 버튼 */}
                 <Button variant="ghost" asChild className="self-start">
-                    <Link href="/blog" className="flex items-center gap-2">
+                    <Link href="/" className="flex items-center gap-2">
                         <ArrowLeft className="h-4 w-4" />
-                        블로그로 돌아가기
+                        홈으로 돌아가기
                     </Link>
                 </Button>
 
@@ -54,7 +56,24 @@ export default function LoginPage() {
 
                 {/* Google 로그인 */}
 
-                <GoogleAuthButton mode="login" className="w-full" />
+                <div className="grid grid-cols-2 gap-2">
+                    <Button
+                        type="button"
+                        variant={memberType === "BUYER" ? "default" : "outline"}
+                        onClick={() => setMemberType("BUYER")}
+                    >
+                        구매자
+                    </Button>
+                    <Button
+                        type="button"
+                        variant={memberType === "SELLER" ? "default" : "outline"}
+                        onClick={() => setMemberType("SELLER")}
+                    >
+                        판매자
+                    </Button>
+                </div>
+
+                <GoogleAuthButton mode="login" memberType={memberType} className="w-full" />
                 <div className="text-center text-sm text-muted-foreground">
                     계정이 없으신가요?{" "}
                     <Link href="/signup" className="text-primary hover:underline">

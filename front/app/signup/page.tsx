@@ -1,80 +1,78 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { ArrowLeft, ShoppingBag, Store } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { ArrowLeft } from "lucide-react"
-import RegisterForm from "@/components/auth/register-form"
-import GoogleAuthButton from "@/components/auth/google-auth-button"
 import { useAuth } from "@/hooks/use-auth"
 
 export default function SignupPage() {
-    const { user, loading } = useAuth()
+    const { user, loading, isAuthenticated } = useAuth()
     const router = useRouter()
 
-    useEffect(() => {
-        if (user && !loading) {
-            router.push("/blog")
+    const goBack = () => {
+        if (window.history.length > 1) {
+            router.back()
+            return
         }
-    }, [user, loading, router])
+
+        router.push("/")
+    }
+
+    useEffect(() => {
+        if ((user || isAuthenticated) && !loading) {
+            router.push("/")
+        }
+    }, [user, isAuthenticated, loading, router])
 
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
             </div>
         )
     }
 
-    if (user) {
-        return null // 리다이렉트 중
+    if (user || isAuthenticated) {
+        return null
     }
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-background p-4">
             <div className="w-full max-w-md space-y-6">
-                {/* 뒤로가기 버튼 */}
-                <Button variant="ghost" asChild className="self-start">
-                    <Link href="/blog" className="flex items-center gap-2">
-                        <ArrowLeft className="h-4 w-4" />
-                        블로그로 돌아가기
-                    </Link>
+                <Button variant="ghost" type="button" className="self-start" onClick={goBack}>
+                    <ArrowLeft className="h-4 w-4" />
+                    이전화면으로 돌아가기
                 </Button>
 
-                {/* 이메일 회원가입 폼 */}
-                {/*<RegisterForm />*/}
+                <div className="space-y-2">
+                    <h1 className="text-2xl font-semibold">회원가입</h1>
+                    <p className="text-sm text-muted-foreground">
+                        계정 유형을 선택해주세요.
+                    </p>
+                </div>
 
-                {/*<div className="relative">*/}
-                {/*    <div className="absolute inset-0 flex items-center">*/}
-                {/*        <Separator className="w-full" />*/}
-                {/*    </div>*/}
-                {/*    <div className="relative flex justify-center text-xs uppercase">*/}
-                {/*        <span className="bg-background px-2 text-muted-foreground">또는</span>*/}
-                {/*    </div>*/}
-                {/*</div>*/}
-
-                {/* Google 회원가입 */}
-                <GoogleAuthButton mode="signin" className="w-full" />
+                <div className="grid gap-3">
+                    <Button asChild variant="outline" className="h-14 justify-start gap-3 px-4">
+                        <Link href="/signup/buyer">
+                            <ShoppingBag className="h-5 w-5" />
+                            구매자 회원가입
+                        </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="h-14 justify-start gap-3 px-4">
+                        <Link href="/signup/seller">
+                            <Store className="h-5 w-5" />
+                            판매자 회원가입
+                        </Link>
+                    </Button>
+                </div>
 
                 <div className="text-center text-sm text-muted-foreground">
                     이미 계정이 있으신가요?{" "}
                     <Link href="/login" className="text-primary hover:underline">
                         로그인
                     </Link>
-                </div>
-
-                <div className="text-center text-xs text-muted-foreground">
-                    회원가입하면{" "}
-                    <Link href="#" className="hover:underline">
-                        서비스 약관
-                    </Link>
-                    과{" "}
-                    <Link href="#" className="hover:underline">
-                        개인정보 처리방침
-                    </Link>
-                    에 동의하는 것으로 간주됩니다.
                 </div>
             </div>
         </div>

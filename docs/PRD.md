@@ -29,8 +29,14 @@
 
 ### 상품
 
+- 상품 목록 조회: `GET /api/products`
+  - `q`: 상품명, 상품설명, 상품 치수/형태/재료, 판매자 nickname, 태그명 기준 통합 검색어
+  - `artist`: 판매자 nickname 필터
+  - `tag`: 태그명 필터
+  - 응답은 이미지 object key와 브라우저 표시용 presigned image URL을 함께 포함한다.
 - 상품 이미지 Presigned URL 발급: `POST /api/products/images`
 - 상품 등록: `POST /api/products`
+  - 필수 입력: 상품명, 상품설명, 치수, 형태, 재료, 가격, 대표 이미지
 - 상품 이미지 수동 복구: `POST /api/products/{productId}/images`
 
 ### 블로그

@@ -7,17 +7,20 @@ import com.woobeee.artmarketplace.product.api.request.ProductImagePresignedUrlRe
 import com.woobeee.artmarketplace.product.api.response.PresignedUploadResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductCreateResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductImageRecoveryResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductListResponse;
 import com.woobeee.artmarketplace.product.service.ProductImageStorageService;
 import com.woobeee.artmarketplace.product.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,6 +31,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
     private final ProductImageStorageService productImageStorageService;
     private final ProductService productService;
+
+    @GetMapping
+    @Operation(
+            summary = "상품 목록 조회",
+            description = "활성 상품을 최신순으로 조회합니다. q는 상품 정보/판매자 nickname/태그 기준으로 검색하고, artist는 판매자 nickname 기준으로 필터링합니다.")
+    public ApiResponse<ProductListResponse> getProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "16") int size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String artist
+    ) {
+        ProductListResponse response = productService.getProducts(page, size, q, tag, artist);
+        return ApiResponse.success(response, "Products fetched");
+    }
 
     @PostMapping("/images")
     @Operation(

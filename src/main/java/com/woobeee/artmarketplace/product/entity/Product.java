@@ -24,6 +24,12 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = true, length = 200)
+    private String name;
+
+    @Column(nullable = true, length = 2000)
+    private String description;
+
     @Column(nullable = false, length = 100)
     private String height;
 
@@ -55,6 +61,8 @@ public class Product {
     @Builder
     private Product(
             Long sellerId,
+            String name,
+            String description,
             String height,
             String width,
             String shape,
@@ -65,6 +73,8 @@ public class Product {
             LocalDateTime createdAt
     ) {
         this.sellerId = sellerId;
+        this.name = name;
+        this.description = description;
         this.height = height;
         this.width = width;
         this.shape = shape;
@@ -77,6 +87,8 @@ public class Product {
 
     public static Product create(
             Long sellerId,
+            String name,
+            String description,
             String height,
             String width,
             String shape,
@@ -85,6 +97,8 @@ public class Product {
     ) {
         return Product.builder()
                 .sellerId(sellerId)
+                .name(name)
+                .description(description)
                 .height(height)
                 .width(width)
                 .shape(shape)

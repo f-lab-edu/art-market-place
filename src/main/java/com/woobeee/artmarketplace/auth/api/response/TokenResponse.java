@@ -4,6 +4,8 @@ public record TokenResponse(
         String accessToken,
         long accessTokenExpiresInSeconds,
         String refreshToken,
-        long refreshTokenExpiresInSeconds
+        long refreshTokenExpiresInSeconds,
+        Long memberId,
+        String role
 ) {
 }

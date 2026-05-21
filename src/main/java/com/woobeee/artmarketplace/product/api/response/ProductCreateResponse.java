@@ -7,6 +7,8 @@ import java.util.List;
 public record ProductCreateResponse(
         Long productId,
         Long sellerId,
+        String name,
+        String description,
         String height,
         String width,
         String shape,

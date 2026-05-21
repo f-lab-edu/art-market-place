@@ -258,34 +258,8 @@ public class PostServiceImpl implements PostService {
     @Transactional(readOnly = true)
     public GetPostsResponse getAllPost(String q, String locale, Long categoryId, Pageable pageable) {
         Page<Posts> posts;
-
-        if (q != null && categoryId != null) {
-            List<Long> categories = findAllChildIdsIncludingSelf(categoryId);
-            if (locale.equalsIgnoreCase("en")) {
-                posts = postRepository.findByCategoryIdInAndTitleEnContainingIgnoreCaseOrCategoryIdInAndTextEnContainingIgnoreCaseOrderByCreatedAtDesc(
-                        categories, q, categories, q, pageable
-                );
-            } else {
-                posts = postRepository.findByCategoryIdInAndTitleEnContainingIgnoreCaseOrCategoryIdInAndTextEnContainingIgnoreCaseOrderByCreatedAtDesc(
-                        categories, q, categories, q, pageable
-                );
-            }
-        } else if (q == null && categoryId != null) {
-            List<Long> categories = findAllChildIdsIncludingSelf(categoryId);
-            posts = postRepository.findAllByCategoryIdIn(categories, pageable);
-        } else if (categoryId == null && q != null) {
-            if (locale.equalsIgnoreCase("en")) {
-                posts = postRepository.findByTitleEnContainingIgnoreCaseOrTextEnContainingIgnoreCaseOrderByCreatedAtDesc(
-                        q, q, pageable
-                );
-            } else {
-                posts = postRepository.findByTitleKoContainingIgnoreCaseOrTextKoContainingIgnoreCaseOrderByCreatedAtDesc(
-                        q, q, pageable
-                );
-            }
-        } else {
-            posts = postRepository.findAll(pageable);
-        }
+        List<Long> categories = categoryId == null ? null : findAllChildIdsIncludingSelf(categoryId);
+        posts = postRepository.searchPosts(categories, q, locale, pageable);
 
         List<GetPostsResponse.PostContent> contents = posts.getContent().stream().map(post -> {
             String title = locale.equalsIgnoreCase("en") ? post.getTitleEn() : post.getTitleKo();

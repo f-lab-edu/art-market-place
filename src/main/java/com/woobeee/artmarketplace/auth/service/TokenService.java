@@ -46,7 +46,9 @@ public class TokenService {
                 accessToken,
                 AuthTokenType.ACCESS.ttl().toSeconds(),
                 refreshToken,
-                AuthTokenType.REFRESH.ttl().toSeconds()
+                AuthTokenType.REFRESH.ttl().toSeconds(),
+                metadata.memberId(),
+                metadata.role()
         );
     }
 

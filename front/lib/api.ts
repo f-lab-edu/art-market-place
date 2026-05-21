@@ -5,16 +5,21 @@ import {
     GetCommentResponse,
     GetPostResponse,
     GetPostsResponse,
+    GoogleAuthorizationResponse,
+    PresignedUploadResponse,
     PostCommentRequest,
+    ProductCreateRequest,
+    ProductCreateResponse,
+    ProductListResponse,
+    ProductsParams,
     PostsParams,
     TokenResponse
 } from "./types"
 import {getFriendlyErrorMessage} from "@/lib/errors/error-utils";
 
 // API 기본 설정
-//const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
-const API_BASE_URL = "https://woobeee.com"
-const REFRESH_ENDPOINT = "/api/auth/refresh"
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
+const REFRESH_ENDPOINT = "/api/auth/refresh-tokens"
 
 
 export class HttpError extends Error {
@@ -42,12 +47,76 @@ export const tokenManager = {
         }
     },
 
+    getRefreshToken: () => {
+        if (typeof window !== "undefined") {
+            return localStorage.getItem("refreshToken")
+        }
+        return null
+    },
+
+    setRefreshToken: (token: string) => {
+        if (typeof window !== "undefined") {
+            localStorage.setItem("refreshToken", token)
+        }
+    },
+
+    setTokens: (tokens: TokenResponse) => {
+        tokenManager.setToken(tokens.accessToken)
+        tokenManager.setRefreshToken(tokens.refreshToken)
+        if (typeof window !== "undefined") {
+            if (tokens.memberId !== undefined) {
+                localStorage.setItem("authMemberId", String(tokens.memberId))
+            }
+            if (tokens.role) {
+                localStorage.setItem("authRole", tokens.role)
+            }
+        }
+    },
+
+    getMemberId: () => {
+        if (typeof window === "undefined") {
+            return null
+        }
+
+        const value = localStorage.getItem("authMemberId")
+        return value ? Number(value) : null
+    },
+
+    getRole: () => {
+        if (typeof window !== "undefined") {
+            return localStorage.getItem("authRole")
+        }
+        return null
+    },
+
     removeToken: () => {
         if (typeof window !== "undefined") {
             localStorage.removeItem("accessToken")
-            //localStorage.removeItem("refreshToken")
+            localStorage.removeItem("refreshToken")
+            localStorage.removeItem("authMemberId")
+            localStorage.removeItem("authRole")
         }
     },
+}
+
+const isApiSuccessful = (response: ApiResponse<unknown>) => {
+    return response.header.successful ?? response.header.isSuccessful ?? false
+}
+
+const getDevice = () => {
+    if (typeof window === "undefined") {
+        return "web"
+    }
+
+    const stored = localStorage.getItem("authDevice")
+    if (stored) {
+        return stored
+    }
+
+    const randomValue = window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+    const device = `web:${randomValue}`
+    localStorage.setItem("authDevice", device)
+    return device
 }
 
 const getLanguage = () => {
@@ -77,6 +146,11 @@ const refreshAccessToken = async (): Promise<boolean> => {
     }
 
     refreshPromise = (async () => {
+        const refreshToken = tokenManager.getRefreshToken()
+        if (!refreshToken) {
+            return false
+        }
+
         try {
             const response = await fetch(`${API_BASE_URL}${REFRESH_ENDPOINT}`, {
                 method: "POST",
@@ -85,6 +159,10 @@ const refreshAccessToken = async (): Promise<boolean> => {
                     "Content-Type": "application/json",
                     "X-Lang": getLanguage(),
                 },
+                body: JSON.stringify({
+                    refreshToken,
+                    device: getDevice(),
+                }),
             })
 
             if (!response.ok) {
@@ -92,11 +170,11 @@ const refreshAccessToken = async (): Promise<boolean> => {
             }
 
             const json: ApiResponse<TokenResponse> = await response.json()
-            if (!json.header.successful || !json.data?.accessToken) {
+            if (!isApiSuccessful(json) || !json.data?.accessToken || !json.data?.refreshToken) {
                 return false
             }
 
-            tokenManager.setToken(json.data.accessToken)
+            tokenManager.setTokens(json.data)
             return true
         } catch (error) {
             console.error("Token refresh failed:", error)
@@ -112,8 +190,9 @@ const refreshAccessToken = async (): Promise<boolean> => {
 const shouldTryRefresh = (endpoint: string) => {
     return ![
         "/api/auth/login",
-        "/api/auth/signIn",
-        "/api/auth/signUp",
+        "/api/auth/signup/buyers",
+        "/api/auth/signup/sellers",
+        "/api/auth/callback-google",
         "/api/auth/logout",
         REFRESH_ENDPOINT,
     ].includes(endpoint)
@@ -147,14 +226,19 @@ export const apiRequest = async (
         // 응답 자체는 왔지만 HTTP 에러인 경우
         if (!response.ok) {
             if (response.status === 401) {
-                if (retryOnUnauthorized && shouldTryRefresh(endpoint)) {
+                const canRefresh = shouldTryRefresh(endpoint)
+                if (retryOnUnauthorized && canRefresh) {
                     const refreshed = await refreshAccessToken()
                     if (refreshed) {
                         return apiRequest(endpoint, options, false)
                     }
                 }
 
-                handleUnauthorized()
+                if (canRefresh) {
+                    handleUnauthorized()
+                } else {
+                    tokenManager.removeToken()
+                }
                 throw new Error("인증이 만료되었습니다. 다시 로그인해 주세요.")
             }
             let code = "unknown"
@@ -183,48 +267,87 @@ export const apiRequest = async (
 
 // 인증 API
 export const authAPI = {
-    // Google OAuth 로그인
-    googleLogin: async (googleToken: string): Promise<ApiResponse<TokenResponse>> => {
-        try {
-            const response = await apiRequest("/api/auth/login", {
-                method: "POST",
-                body: JSON.stringify({ idToken: googleToken }),
-            })
-            return response.json()
-        } catch (e) {
-            if (e instanceof HttpError) {
-                switch (e.status) {
-                    case 400:
-                        throw new Error(e.message || "잘못된 요청입니다.")
-                    case 401:
-                        // 토큰 만료/위조 등 → 로그인 재시도 안내
-                        throw new Error(e.message || "인증이 만료되었어요. 다시 로그인 해주세요.")
-                    case 403:
-                        throw new Error(e.message || "권한이 없습니다.")
-                    case 500:
-                        throw new Error("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.")
-                    default:
-                        throw new Error(e.message || "로그인에 실패했습니다.")
-                }
-            }
-            throw new Error("네트워크 오류가 발생했습니다. 인터넷 연결을 확인해주세요.")
+    startGoogleLogin: async (memberType: "BUYER" | "SELLER"): Promise<GoogleAuthorizationResponse> => {
+        const response = await apiRequest("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+                memberType,
+                device: getDevice(),
+            }),
+        })
+        const json: ApiResponse<GoogleAuthorizationResponse> = await response.json()
+        if (!isApiSuccessful(json)) {
+            throw new Error(json.header.message || "Google 로그인 시작에 실패했습니다.")
         }
 
+        return json.data
     },
 
-    // Google OAuth 회원가입
-    googleSignIn: async (googleToken: string): Promise<ApiResponse<TokenResponse>> => {
-        const response = await apiRequest("/api/auth/signIn", {
+    startBuyerSignup: async (nickname: string): Promise<GoogleAuthorizationResponse> => {
+        const response = await apiRequest("/api/auth/signup/buyers", {
             method: "POST",
-            body: JSON.stringify({ idToken: googleToken }),
+            body: JSON.stringify({
+                nickname,
+                termsAgreed: true,
+                privacyPolicyAgreed: true,
+                device: getDevice(),
+            }),
         })
-
-        if (!response.ok) {
-            const error = await response.json()
-            throw new Error(error.message || "Google 로그인에 실패했습니다.")
+        const json: ApiResponse<GoogleAuthorizationResponse> = await response.json()
+        if (!isApiSuccessful(json)) {
+            throw new Error(json.header.message || "Google 회원가입 시작에 실패했습니다.")
         }
 
-        return response.json()
+        return json.data
+    },
+
+    startSellerSignup: async (
+        nickname: string,
+        businessRegistrationCertificateUrl?: string
+    ): Promise<GoogleAuthorizationResponse> => {
+        const response = await apiRequest("/api/auth/signup/sellers", {
+            method: "POST",
+            body: JSON.stringify({
+                nickname,
+                termsAgreed: true,
+                privacyPolicyAgreed: true,
+                businessRegistrationCertificateUrl: businessRegistrationCertificateUrl?.trim() || null,
+                device: getDevice(),
+            }),
+        })
+        const json: ApiResponse<GoogleAuthorizationResponse> = await response.json()
+        if (!isApiSuccessful(json)) {
+            throw new Error(json.header.message || "Google 회원가입 시작에 실패했습니다.")
+        }
+
+        return json.data
+    },
+
+    completeGoogleAuthorization: async (code: string, state: string): Promise<ApiResponse<TokenResponse>> => {
+        const controller = new AbortController()
+        const timeoutId = window.setTimeout(() => controller.abort(), 15000)
+
+        let response: Response | null = null
+        try {
+            response = await apiRequest("/api/auth/callback-google", {
+                method: "POST",
+                body: JSON.stringify({ code, state }),
+                signal: controller.signal,
+            })
+        } finally {
+            window.clearTimeout(timeoutId)
+        }
+
+        if (!response) {
+            throw new Error("Google 로그인 처리에 실패했습니다.")
+        }
+
+        const json: ApiResponse<TokenResponse> = await response.json()
+        if (!isApiSuccessful(json) || !json.data?.accessToken || !json.data?.refreshToken) {
+            throw new Error(json.header.message || "Google 로그인 처리에 실패했습니다.")
+        }
+
+        return json
     },
 
     // 로그아웃
@@ -280,7 +403,7 @@ export const postsAPI = {
 
         const apiResponse: ApiResponse<GetPostsResponse> = await response.json()
 
-        if (!apiResponse.header.successful) {
+        if (!isApiSuccessful(apiResponse)) {
             throw new Error(apiResponse.header.message || "포스트를 가져오는데 실패했습니다.")
         }
 
@@ -299,6 +422,80 @@ export const postsAPI = {
         const data: ApiResponse<GetPostResponse> = await res.json()
         return data.data
     }
+}
+
+export const productAPI = {
+    getProducts: async (params: ProductsParams = {}): Promise<ProductListResponse> => {
+        const searchParams = new URLSearchParams()
+
+        searchParams.append("page", String(params.page ?? 0))
+        searchParams.append("size", String(params.size ?? 16))
+        if (params.q && params.q.trim() !== "") {
+            searchParams.append("q", params.q.trim())
+        }
+        if (params.tag && params.tag.trim() !== "") {
+            searchParams.append("tag", params.tag.trim())
+        }
+        if (params.artist && params.artist.trim() !== "") {
+            searchParams.append("artist", params.artist.trim())
+        }
+
+        const response = await apiRequest(`/api/products?${searchParams.toString()}`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<ProductListResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "상품을 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    createImagePresignedUrl: async (file: File): Promise<PresignedUploadResponse> => {
+        const response = await apiRequest("/api/products/images", {
+            method: "POST",
+            body: JSON.stringify({
+                fileName: file.name,
+                contentType: file.type || "application/octet-stream",
+            }),
+        })
+
+        const apiResponse: ApiResponse<PresignedUploadResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "이미지 업로드 URL을 발급하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    uploadImage: async (file: File, uploadUrl: string) => {
+        const response = await fetch(uploadUrl, {
+            method: "PUT",
+            headers: {
+                "Content-Type": file.type || "application/octet-stream",
+            },
+            body: file,
+        })
+
+        if (!response.ok) {
+            throw new Error("이미지 업로드에 실패했습니다.")
+        }
+    },
+
+    createProduct: async (request: ProductCreateRequest): Promise<ProductCreateResponse> => {
+        const response = await apiRequest("/api/products", {
+            method: "POST",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<ProductCreateResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "상품 등록에 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
 }
 
 
