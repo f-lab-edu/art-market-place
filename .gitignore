@@ -37,6 +37,7 @@ front/node_modules/
 
 # 빌드 결과물
 front/.next/
+front/.next*/
 front/out/
 
 # 환경변수 파일

@@ -6,44 +6,6 @@
   <component name="ChangeListManager">
     <list default="true" id="74f3741e-e641-40ae-afa3-d3129e2d1f5c" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/compiler.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/ADR.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/ADR.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/ARCHITECTURE.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/ARCHITECTURE.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/FRONTEND.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/FRONTEND.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/PRD.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/PRD.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/_ddl.sql" beforeDir="false" afterPath="$PROJECT_DIR$/docs/_ddl.sql" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/app/login/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/app/login/page.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/app/logout/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/app/logout/page.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/app/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/app/page.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/app/signup/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/app/signup/page.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/components/auth/google-auth-button.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/components/auth/google-auth-button.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/components/header.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/components/header.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/hooks/use-auth.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/hooks/use-auth.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/lib/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/front/lib/api.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/lib/types.ts" beforeDir="false" afterPath="$PROJECT_DIR$/front/lib/types.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/tsconfig.tsbuildinfo" beforeDir="false" afterPath="$PROJECT_DIR$/front/tsconfig.tsbuildinfo" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/response/TokenResponse.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/response/TokenResponse.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/config/GoogleOauthProperties.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/config/GoogleOauthProperties.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/GoogleOauthRestClient.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/GoogleOauthRestClient.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/TokenService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/TokenService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog/repository/PostRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog/repository/PostRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog/service/PostServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog/service/PostServiceImpl.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/api/request/ProductCreateRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/api/request/ProductCreateRequest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/api/response/ProductCreateResponse.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/api/response/ProductCreateResponse.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/controller/ProductController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/controller/ProductController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/entity/Product.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/entity/Product.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductImageRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductImageRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductTagRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/repository/ProductTagRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductImageStorageService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductImageStorageService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/application.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/AuthControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/AuthControllerTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/TokenGenerateControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/TokenGenerateControllerTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/service/AuthServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/service/AuthServiceTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/controller/ProductControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/controller/ProductControllerTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -192,7 +154,7 @@
         <entry key="SpringBootApplicationConfigurationType">
           <value>
             <map>
-              <entry key="ArtMarketPlaceApplication" value="FAILED" />
+              <entry key="ArtMarketPlaceApplication" value="STOPPED" />
             </map>
           </value>
         </entry>
@@ -323,7 +285,7 @@
       <workItem from="1777817194454" duration="3405000" />
       <workItem from="1777950702377" duration="10967000" />
       <workItem from="1779369149007" duration="616000" />
-      <workItem from="1779369777282" duration="4602000" />
+      <workItem from="1779369777282" duration="4904000" />
     </task>
     <servers />
   </component>
