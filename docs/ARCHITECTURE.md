@@ -37,6 +37,16 @@ art-market-place
 - Event: 이미지 등록 후 스토리지 이동 처리를 위한 이벤트 리스너
 - Storage: S3 호환 스토리지 설정과 Presigned URL 생성
 
+### `cart`
+
+구매자 장바구니, 장바구니 상품 추가/삭제, 상품 단위 임시 락을 담당한다.
+
+- Controller: `CartController`
+- Service: `CartService`
+- Repository: `CartRepository`, `CartProductRepository`
+- Entity: `Cart`, `CartProduct`, `CartStatus`
+- Lock: 활성 장바구니의 `expiresAt`을 기준으로 상품이 20분 동안 다른 장바구니에 추가되지 않게 검증한다.
+
 ### `blog`
 
 게시글, 카테고리, 댓글, 좋아요 기능을 담당한다.
@@ -94,6 +104,15 @@ art-market-place
 4. artist 조건은 판매자 nickname 기준으로 필터링하고, tag 조건은 태그명 기준으로 필터링한다.
 5. 상품 이미지, 태그, 판매자 nickname을 batch 조회해 목록 응답으로 조합한다.
 6. 이미지 object key는 보관용으로 유지하고, 브라우저 렌더링에는 S3/MinIO presigned download URL을 내려준다.
+
+### 장바구니 흐름
+
+1. 클라이언트가 `POST /api/buyers/{buyerId}/carts/{cartId}`와 `productId`로 장바구니 상품 추가를 요청한다.
+2. `cartId`가 `0`이면 구매자의 활성 장바구니를 재사용하거나 새 장바구니를 생성한다.
+3. 서버는 구매자와 활성 상품 존재 여부를 확인한다.
+4. 동일 상품이 다른 활성 장바구니에 있고 해당 장바구니 `expiresAt`이 현재 시각 이후이면 `409 Conflict`로 거절한다.
+5. 추가 또는 조회에 성공한 활성 장바구니는 `expiresAt`을 현재 시각 기준 20분 뒤로 연장한다.
+6. 장바구니 또는 장바구니 상품 삭제 시 관련 `cart_product` 행을 삭제해 상품 락을 해제한다.
 
 ### 블로그 흐름
 

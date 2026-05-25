@@ -280,7 +280,7 @@ class ProductServiceTest {
         product.activate();
         Seller seller = sellerWithId(7L, "artist");
         PageRequest pageable = PageRequest.of(0, 12);
-        when(productRepository.findByActiveTrueOrderByCreatedAtDesc(pageable))
+        when(productRepository.searchActiveProducts(null, null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(product), pageable, 1));
         when(sellerRepository.findAllById(any())).thenReturn(List.of(seller));
         when(productImageRepository.findByProductIdInOrderByProductIdAscSortOrderAsc(List.of(99L)))
@@ -293,11 +293,11 @@ class ProductServiceTest {
         when(tagRepository.findAllById(any()))
                 .thenReturn(List.of(tagWithId("oil", 11L)));
 
-        ProductListResponse response = productService.getProducts(pageable);
+        ProductListResponse response = productService.getProducts(0, 12, null, null, null);
 
         assertThat(response.hasNext()).isFalse();
         assertThat(response.contents()).hasSize(1);
-        ProductListResponse.ProductSummary summary = response.contents().get(0);
+        var summary = response.contents().get(0);
         assertThat(summary.productId()).isEqualTo(99L);
         assertThat(summary.sellerId()).isEqualTo(7L);
         assertThat(summary.artist()).isEqualTo("artist");
@@ -308,15 +308,15 @@ class ProductServiceTest {
     }
 
     @Test
-    void getProductsByFiltersTrimsTagAndArtist() {
+    void getProductsTrimsSearchTagAndArtist() {
         PageRequest pageable = PageRequest.of(0, 12);
-        when(productRepository.findActiveProductsByFilters("oil", "artist", pageable))
+        when(productRepository.searchActiveProducts("canvas", "artist", "oil", pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        ProductListResponse response = productService.getProductsByFilters(" oil ", " artist ", pageable);
+        ProductListResponse response = productService.getProducts(0, 12, " canvas ", " oil ", " artist ");
 
         assertThat(response.contents()).isEmpty();
-        verify(productRepository).findActiveProductsByFilters("oil", "artist", pageable);
+        verify(productRepository).searchActiveProducts("canvas", "artist", "oil", pageable);
     }
 
     @Test

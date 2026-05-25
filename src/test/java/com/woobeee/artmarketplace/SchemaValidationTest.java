@@ -3,16 +3,19 @@ package com.woobeee.artmarketplace;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManagerFactory;
+import com.woobeee.artmarketplace._common.config.QuerydslConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 @SpringJUnitConfig
 @EnableAutoConfiguration
 @EntityScan(basePackages = "com.woobeee.artmarketplace")
+@Import(QuerydslConfig.class)
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:postgresql://localhost:9432/market",
         "spring.datasource.username=root",

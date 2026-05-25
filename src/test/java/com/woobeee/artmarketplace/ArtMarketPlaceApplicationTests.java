@@ -9,8 +9,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.woobeee.artmarketplace.auth.service.AuthService;
 import com.woobeee.artmarketplace.auth.service.TokenService;
+import com.woobeee.artmarketplace.auth.repository.BuyerRepository;
+import com.woobeee.artmarketplace.auth.repository.SellerRepository;
+import com.woobeee.artmarketplace.auth.token.TokenStore;
+import com.woobeee.artmarketplace.blog.repository.CategoryRepository;
+import com.woobeee.artmarketplace.blog.repository.CommentRepository;
+import com.woobeee.artmarketplace.blog.repository.LikeRepository;
+import com.woobeee.artmarketplace.blog.repository.PostRepository;
+import com.woobeee.artmarketplace.cart.service.CartService;
 import com.woobeee.artmarketplace.product.service.ProductImageStorageService;
 import com.woobeee.artmarketplace.product.service.ProductService;
+import com.querydsl.jpa.impl.JPAQueryFactory;
 
 @SpringBootTest
 @ImportAutoConfiguration(exclude = {
@@ -29,6 +38,33 @@ class ArtMarketPlaceApplicationTests {
 
     @MockitoBean
     private ProductService productService;
+
+    @MockitoBean
+    private CartService cartService;
+
+    @MockitoBean
+    private TokenStore tokenStore;
+
+    @MockitoBean
+    private BuyerRepository buyerRepository;
+
+    @MockitoBean
+    private SellerRepository sellerRepository;
+
+    @MockitoBean
+    private CategoryRepository categoryRepository;
+
+    @MockitoBean
+    private PostRepository postRepository;
+
+    @MockitoBean
+    private CommentRepository commentRepository;
+
+    @MockitoBean
+    private LikeRepository likeRepository;
+
+    @MockitoBean
+    private JPAQueryFactory jpaQueryFactory;
 
     @Test
     void contextLoads() {
