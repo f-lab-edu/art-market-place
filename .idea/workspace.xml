@@ -4,242 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="74f3741e-e641-40ae-afa3-d3129e2d1f5c" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/ARCHITECTURE.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/ARCHITECTURE.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/PRD.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/PRD.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/_ddl.sql" beforeDir="false" afterPath="$PROJECT_DIR$/docs/_ddl.sql" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/app-build-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/app-path-routes-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/build-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/0.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/1.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/10.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/11.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/12.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/13.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/14.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/15.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/16.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/2.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/3.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/4.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/5.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/6.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/7.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/8.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/9.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/index.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-development/index.pack.gz.old" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/0.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/1.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/10.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/11.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/12.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/13.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/14.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/15.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/16.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/17.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/18.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/2.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/3.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/4.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/5.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/6.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/7.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/8.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/9.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/index.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/client-production/index.pack.old" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/edge-server-production/0.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/edge-server-production/index.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/0.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/1.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/10.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/11.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/12.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/13.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/14.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/2.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/3.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/4.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/5.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/6.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/7.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/8.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/9.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/index.pack.gz" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-development/index.pack.gz.old" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/0.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/1.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/10.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/11.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/12.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/13.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/14.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/15.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/16.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/2.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/3.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/4.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/5.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/6.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/7.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/8.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/9.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/index.pack" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/cache/webpack/server-production/index.pack.old" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/package.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/react-loadable-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/routes-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app-paths-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/_not-found/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/_not-found/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/_not-found/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/auth/google/callback/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/auth/google/callback/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/auth/google/callback/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/[postId]/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/[postId]/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/[postId]/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/blog/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/chat/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/chat/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/chat/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/login/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/login/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/login/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/logout/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/logout/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/logout/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/products/new/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/products/new/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/products/new/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/robots.txt/route.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/robots.txt/route.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/buyer/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/buyer/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/buyer/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/seller/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/seller/page.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/app/signup/seller/page_client-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/34.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/434.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/601.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/682.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/697.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/906.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/948.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/981.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/chunks/font-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/font-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/interception-route-rewrite-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/middleware-build-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/middleware-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/middleware-react-loadable-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/next-font-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/next-font-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_app.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_app.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_document.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_document.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_error.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/pages/_error.js.nft.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/server-reference-manifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/server-reference-manifest.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/@radix-ui.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/@swc.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/class-variance-authority.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/clsx.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/lucide-react.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/next-themes.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/next.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/vendor-chunks/tailwind-merge.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/server/webpack-runtime.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/9Dma9oeFj8FAI7AW7jiG-/_buildManifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/9Dma9oeFj8FAI7AW7jiG-/_ssgManifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/117-920be5341bd8a1e3.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/191-052b5067971589db.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/304-d878890742fd6640.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/333-4ba755144972e87c.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/406-eb939d6cd0692c20.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/550-248e0f7e90ff5eb7.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/648-0f25c868ac230100.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app-pages-internals.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/_not-found/page-eb3b180e2964d882.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/auth/google/callback/page-4051df18900a628f.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/blog/[postId]/loading-75b6531866453f26.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/blog/[postId]/page-88a17c594a499525.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/blog/page-831c597247dc2aa9.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/chat/page-1c122f82be218bcf.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/layout-5ae6add6cb04d92f.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/layout.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/loading-cba391c6f00577eb.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/loading.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/login/page-8e47ade40e2aa17d.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/logout/page-6178290879ca3006.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/page-2ca3f7db10fd191f.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/products/new/page-9ad2d1175f909d18.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/signup/buyer/page-e5b5588fb8ddf5ff.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/signup/page-3374b737ff4c5a92.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/signup/page.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/app/signup/seller/page-0ee0567b1eb9b6ae.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/fd9d1056-b6bd4111191f2b98.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/framework-f66176bb897dc684.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/main-895fc2bcf8901f1f.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/main-app-99d2cf399c7e85ad.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/main-app.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/pages/_app-72b849fbd24ac258.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/pages/_error-7ba65e1336b92748.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/polyfills-42372ed130431b0a.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/webpack-ab9b5bdd0084cc23.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/chunks/webpack.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/css/532437fb57ab4a41.css" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/css/app/layout.css" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/development/_buildManifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/development/_ssgManifest.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/19cfc7226ec3afaa-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/21350d82a1f187e9-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/8e9860b6e62d6359-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/ba9851c3c22cd980-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/c5fe6dc8356a8c31-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/df0a9ae256c0569c-s.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/media/e4af272ccee01ff0-s.p.woff2" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/2352ffc912d275dc.webpack.hot-update.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/48d6c449d8889ed6.webpack.hot-update.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/633457081244afec._.hot-update.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/app/layout.2352ffc912d275dc.hot-update.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/webpack.2352ffc912d275dc.hot-update.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/static/webpack/webpack.48d6c449d8889ed6.hot-update.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/trace" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/auth/google/callback/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/blog/[postId]/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/blog/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/chat/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/layout.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/login/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/logout/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/products/new/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/signup/buyer/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/signup/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/app/signup/seller/page.ts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/front/.next.bak-search-build/types/package.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/ArtMarketPlaceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/ArtMarketPlaceApplicationTests.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/SchemaValidationTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/SchemaValidationTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" afterDir="false" />
-    </list>
+    <list default="true" id="74f3741e-e641-40ae-afa3-d3129e2d1f5c" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -299,58 +64,58 @@
   <component name="ProjectViewState">
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;JUnit.AccessTokenProviderTest.generateAccessToken_containsExpectedClaims.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.AuthTokenServiceImplTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.IdempotencyAspectTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.IdempotencyServiceImplTest.begin_whenFirstRequest_returnsFreshProceedResult.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.IdempotencyServiceImplTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.OauthUserCredentialServiceImplTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.OutboxProducerSchedulerTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.OutboxSendingRecoverySchedulerTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.RefreshTokenProviderTest.addRefreshTokenCookie_setsConfiguredCookieAttributes.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.RefreshTokenProviderTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.TokenServiceTest.executor&quot;: &quot;Run&quot;,
-    &quot;JUnit.UserCredentialControllerIntegrationTest.executor&quot;: &quot;Run&quot;,
-    &quot;Maven.art-market-place [clean].executor&quot;: &quot;Run&quot;,
-    &quot;Maven.art-market-place [compile].executor&quot;: &quot;Run&quot;,
-    &quot;Maven.auth [clean].executor&quot;: &quot;Run&quot;,
-    &quot;Maven.auth [compile].executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RequestMappingsPanelOrder0&quot;: &quot;0&quot;,
-    &quot;RequestMappingsPanelOrder1&quot;: &quot;1&quot;,
-    &quot;RequestMappingsPanelWidth0&quot;: &quot;75&quot;,
-    &quot;RequestMappingsPanelWidth1&quot;: &quot;75&quot;,
-    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
-    &quot;SHELLCHECK.PATH&quot;: &quot;/Users/administrator/Library/Application Support/JetBrains/IntelliJIdea2024.1/plugins/Shell Script/shellcheck&quot;,
-    &quot;Spring Boot.ArtMarketPlaceApplication.executor&quot;: &quot;Run&quot;,
-    &quot;Spring Boot.AuthApplication.executor&quot;: &quot;Run&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/Users/administrator/Documents/projects/art-market-place/src/main/java/com/woobeee/artmarketplace/blog&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
-    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
-    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
-    &quot;run.configurations.included.in.services&quot;: &quot;true&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "JUnit.AccessTokenProviderTest.generateAccessToken_containsExpectedClaims.executor": "Run",
+    "JUnit.AuthTokenServiceImplTest.executor": "Run",
+    "JUnit.IdempotencyAspectTest.executor": "Run",
+    "JUnit.IdempotencyServiceImplTest.begin_whenFirstRequest_returnsFreshProceedResult.executor": "Run",
+    "JUnit.IdempotencyServiceImplTest.executor": "Run",
+    "JUnit.OauthUserCredentialServiceImplTest.executor": "Run",
+    "JUnit.OutboxProducerSchedulerTest.executor": "Run",
+    "JUnit.OutboxSendingRecoverySchedulerTest.executor": "Run",
+    "JUnit.RefreshTokenProviderTest.addRefreshTokenCookie_setsConfiguredCookieAttributes.executor": "Run",
+    "JUnit.RefreshTokenProviderTest.executor": "Run",
+    "JUnit.TokenServiceTest.executor": "Run",
+    "JUnit.UserCredentialControllerIntegrationTest.executor": "Run",
+    "Maven.art-market-place [clean].executor": "Run",
+    "Maven.art-market-place [compile].executor": "Run",
+    "Maven.auth [clean].executor": "Run",
+    "Maven.auth [compile].executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RequestMappingsPanelOrder0": "0",
+    "RequestMappingsPanelOrder1": "1",
+    "RequestMappingsPanelWidth0": "75",
+    "RequestMappingsPanelWidth1": "75",
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "SHELLCHECK.PATH": "/Users/administrator/Library/Application Support/JetBrains/IntelliJIdea2024.1/plugins/Shell Script/shellcheck",
+    "Spring Boot.ArtMarketPlaceApplication.executor": "Run",
+    "Spring Boot.AuthApplication.executor": "Run",
+    "git-widget-placeholder": "feature/16",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/Users/administrator/Documents/projects/art-market-place/src/main/java/com/woobeee/artmarketplace/blog",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "project.structure.last.edited": "Modules",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.2",
+    "run.configurations.included.in.services": "true",
+    "vue.rearranger.settings.migration": "true"
   },
-  &quot;keyToStringList&quot;: {
-    &quot;DatabaseDriversLRU&quot;: [
-      &quot;postgresql&quot;
+  "keyToStringList": {
+    "DatabaseDriversLRU": [
+      "postgresql"
     ]
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog" />
@@ -519,7 +284,7 @@
       <workItem from="1777950702377" duration="10967000" />
       <workItem from="1779369149007" duration="616000" />
       <workItem from="1779369777282" duration="6282000" />
-      <workItem from="1779624648039" duration="6196000" />
+      <workItem from="1779624648039" duration="6575000" />
     </task>
     <servers />
   </component>

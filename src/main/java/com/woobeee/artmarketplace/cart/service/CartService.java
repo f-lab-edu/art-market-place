@@ -14,7 +14,9 @@ import com.woobeee.artmarketplace.product.entity.ProductStatus;
 import com.woobeee.artmarketplace.product.repository.ProductRepository;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -54,16 +56,21 @@ public class CartService {
         LocalDateTime now = LocalDateTime.now();
         expireOldCarts(now);
         validateBuyer(buyerId);
-        validateActiveProduct(request.productId());
 
         Cart cart = resolveCartForAdd(buyerId, cartId, lockUntil(now));
-        assertProductNotLockedByOtherCart(request.productId(), cart.getId(), now);
+        Product product = getProduct(request.productId());
+        Optional<CartProduct> existingCartProduct =
+                cartProductRepository.findByCartIdAndProductId(cart.getId(), request.productId());
 
         cart.extendLock(lockUntil(now));
-        cartProductRepository.findByCartIdAndProductId(cart.getId(), request.productId())
-                .orElseGet(() -> cartProductRepository.save(
-                        CartProduct.create(cart.getId(), buyerId, request.productId())
-                ));
+        if (existingCartProduct.isEmpty()) {
+            validateProductAvailable(product);
+            assertProductNotLockedByOtherCart(request.productId(), cart.getId(), now);
+            product.reserve();
+            cartProductRepository.save(CartProduct.create(cart.getId(), buyerId, request.productId()));
+        } else if (product.getStatus() == ProductStatus.ACTIVE) {
+            product.reserve();
+        }
 
         return toResponse(cart);
     }
@@ -71,6 +78,8 @@ public class CartService {
     @Transactional
     public CartResponse deleteCart(Long buyerId, Long cartId) {
         Cart cart = getBuyerCart(buyerId, cartId);
+        List<CartProduct> cartProducts = cartProductRepository.findByCartIdOrderByCreatedAtAsc(cart.getId());
+        releaseProductReservations(cartProducts);
         cartProductRepository.deleteByCartId(cart.getId());
         cart.delete();
         return toResponse(cart);
@@ -79,6 +88,8 @@ public class CartService {
     @Transactional
     public CartResponse deleteProduct(Long buyerId, Long cartId, Long productId) {
         Cart cart = getBuyerCart(buyerId, cartId);
+        cartProductRepository.findByCartIdAndProductId(cart.getId(), productId)
+                .ifPresent(cartProduct -> releaseProductReservations(List.of(cartProduct)));
         cartProductRepository.deleteByCartIdAndProductId(cart.getId(), productId);
         return toResponse(cart);
     }
@@ -89,10 +100,13 @@ public class CartService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Buyer not found"));
     }
 
-    private void validateActiveProduct(Long productId) {
-        Product product = productRepository.findById(productId)
+    private Product getProduct(Long productId) {
+        return productRepository.findById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
-        if (!product.isActive() || product.getStatus() != ProductStatus.ACTIVE) {
+    }
+
+    private void validateProductAvailable(Product product) {
+        if (!product.isAvailableForCart()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product is not available");
         }
     }
@@ -141,8 +155,29 @@ public class CartService {
     }
 
     private void expireOldCarts(LocalDateTime now) {
-        cartRepository.findByStatusAndExpiresAtBefore(CartStatus.ACTIVE, now)
-                .forEach(Cart::expire);
+        List<Cart> expiredCarts = cartRepository.findByStatusAndExpiresAtBefore(CartStatus.ACTIVE, now);
+        if (expiredCarts.isEmpty()) {
+            return;
+        }
+
+        List<Long> expiredCartIds = expiredCarts.stream()
+                .map(Cart::getId)
+                .toList();
+        releaseProductReservations(cartProductRepository.findByCartIdIn(expiredCartIds));
+        expiredCarts.forEach(Cart::expire);
+    }
+
+    private void releaseProductReservations(Collection<CartProduct> cartProducts) {
+        List<Long> productIds = cartProducts.stream()
+                .map(CartProduct::getProductId)
+                .distinct()
+                .toList();
+        if (productIds.isEmpty()) {
+            return;
+        }
+
+        productRepository.findAllById(productIds)
+                .forEach(Product::releaseReservation);
     }
 
     private LocalDateTime lockUntil(LocalDateTime now) {

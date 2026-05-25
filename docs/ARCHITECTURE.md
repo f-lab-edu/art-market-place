@@ -45,7 +45,7 @@ art-market-place
 - Service: `CartService`
 - Repository: `CartRepository`, `CartProductRepository`
 - Entity: `Cart`, `CartProduct`, `CartStatus`
-- Lock: 활성 장바구니의 `expiresAt`을 기준으로 상품이 20분 동안 다른 장바구니에 추가되지 않게 검증한다.
+- Reservation: 장바구니 추가 성공 시 상품 상태를 `RESERVED`로 바꾸고, 활성 장바구니의 `expiresAt`을 기준으로 20분 예약을 관리한다.
 
 ### `blog`
 
@@ -112,7 +112,9 @@ art-market-place
 3. 서버는 구매자와 활성 상품 존재 여부를 확인한다.
 4. 동일 상품이 다른 활성 장바구니에 있고 해당 장바구니 `expiresAt`이 현재 시각 이후이면 `409 Conflict`로 거절한다.
 5. 추가 또는 조회에 성공한 활성 장바구니는 `expiresAt`을 현재 시각 기준 20분 뒤로 연장한다.
-6. 장바구니 또는 장바구니 상품 삭제 시 관련 `cart_product` 행을 삭제해 상품 락을 해제한다.
+6. 상품 추가 성공 시 `products.status`를 `RESERVED`로 바꿔 재고 1개 상품을 다른 사용자가 구매하지 못하게 한다.
+7. 장바구니 또는 장바구니 상품 삭제 시 관련 `cart_product` 행을 삭제하고 상품 상태를 `ACTIVE`로 복구한다.
+8. 만료된 장바구니는 `EXPIRED`로 바꾸고 담긴 `RESERVED` 상품을 `ACTIVE`로 복구한다.
 
 ### 블로그 흐름
 

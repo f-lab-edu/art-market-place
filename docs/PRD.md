@@ -47,11 +47,12 @@
 - 장바구니 상품 추가: `POST /api/buyers/{buyerId}/carts/{cartId}`
   - 요청 본문은 `productId`를 포함한다.
   - `cartId`가 `0`이면 구매자의 활성 장바구니를 재사용하거나 새 장바구니를 생성한다.
-  - 상품이 다른 활성 장바구니에서 20분 락 상태이면 `409 Conflict`로 거절한다.
+  - 추가 성공 시 상품 상태를 `RESERVED`로 바꿔 20분 동안 다른 사용자가 구매할 수 없게 한다.
+  - 상품이 다른 활성 장바구니에서 20분 예약 상태이면 `409 Conflict`로 거절한다.
 - 장바구니 삭제: `DELETE /api/buyers/{buyerId}/carts/{cartId}`
-  - 장바구니를 삭제 상태로 바꾸고 담긴 상품 락을 해제한다.
+  - 장바구니를 삭제 상태로 바꾸고 담긴 상품을 다시 `ACTIVE`로 복구한다.
 - 장바구니 상품 삭제: `DELETE /api/buyers/{buyerId}/carts/{cartId}/products/{productId}`
-  - 해당 상품을 장바구니에서 제거하고 상품 락을 해제한다.
+  - 해당 상품을 장바구니에서 제거하고 상품을 다시 `ACTIVE`로 복구한다.
 
 ### 블로그
 
@@ -66,7 +67,7 @@
 
 - DB 스키마는 Hibernate validate로 검증한다.
 - 이미지 업로드는 서버 직접 업로드보다 Presigned URL 기반 직접 업로드를 우선한다.
-- 장바구니 상품 락은 DB의 활성 장바구니 만료 시각(`cart.expires_at`) 기준으로 판단한다.
+- 장바구니 상품 예약은 상품 상태(`products.status=RESERVED`)와 활성 장바구니 만료 시각(`cart.expires_at`) 기준으로 판단한다.
 - 토큰과 OAuth state는 Redis 기반 저장소를 사용한다.
 - API 응답은 도메인별 `ApiResponse` 형식을 유지한다.
 - 변경 사항은 Maven 테스트와 프론트 빌드로 검증한다.

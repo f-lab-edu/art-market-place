@@ -10,6 +10,7 @@ import com.woobeee.artmarketplace.cart.entity.CartStatus;
 import com.woobeee.artmarketplace.cart.repository.CartProductRepository;
 import com.woobeee.artmarketplace.cart.repository.CartRepository;
 import com.woobeee.artmarketplace.product.entity.Product;
+import com.woobeee.artmarketplace.product.entity.ProductStatus;
 import com.woobeee.artmarketplace.product.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -81,6 +82,7 @@ class CartServiceTest {
         assertThat(response.expiresAt()).isAfter(LocalDateTime.now().plusMinutes(19));
         assertThat(response.products()).hasSize(1);
         assertThat(response.products().get(0).productId()).isEqualTo(99L);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.RESERVED);
     }
 
     @Test
@@ -103,6 +105,44 @@ class CartServiceTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("409 CONFLICT")
                 .hasMessageContaining("Product is locked by another cart");
+    }
+
+    @Test
+    void deleteProductReleasesReservedProduct() {
+        Product product = activeProduct(99L);
+        product.reserve();
+        Cart cart = cartWithId(10L, 1L, LocalDateTime.now().plusMinutes(20));
+        CartProduct cartProduct = CartProduct.create(10L, 1L, 99L);
+
+        when(cartRepository.findByIdAndBuyerId(10L, 1L)).thenReturn(Optional.of(cart));
+        when(cartProductRepository.findByCartIdAndProductId(10L, 99L)).thenReturn(Optional.of(cartProduct));
+        when(productRepository.findAllById(List.of(99L))).thenReturn(List.of(product));
+        when(cartProductRepository.findByCartIdOrderByCreatedAtAsc(10L)).thenReturn(List.of());
+
+        CartResponse response = cartService.deleteProduct(1L, 10L, 99L);
+
+        assertThat(response.cartId()).isEqualTo(10L);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+        verify(cartProductRepository).deleteByCartIdAndProductId(10L, 99L);
+    }
+
+    @Test
+    void getCartExpiresOldCartAndReleasesReservedProducts() {
+        Product product = activeProduct(99L);
+        product.reserve();
+        Cart expiredCart = cartWithId(10L, 1L, LocalDateTime.now().minusMinutes(1));
+        CartProduct cartProduct = CartProduct.create(10L, 1L, 99L);
+
+        when(cartRepository.findByStatusAndExpiresAtBefore(any(), any())).thenReturn(List.of(expiredCart));
+        when(cartProductRepository.findByCartIdIn(List.of(10L))).thenReturn(List.of(cartProduct));
+        when(productRepository.findAllById(List.of(99L))).thenReturn(List.of(product));
+        when(cartRepository.findByIdAndBuyerId(10L, 1L)).thenReturn(Optional.of(expiredCart));
+        when(cartProductRepository.findByCartIdOrderByCreatedAtAsc(10L)).thenReturn(List.of(cartProduct));
+
+        CartResponse response = cartService.getCart(1L, 10L);
+
+        assertThat(response.status()).isEqualTo(CartStatus.EXPIRED);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
     }
 
     private Product activeProduct(Long productId) {

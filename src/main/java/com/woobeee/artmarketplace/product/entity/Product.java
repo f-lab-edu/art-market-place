@@ -115,6 +115,23 @@ public class Product {
         this.status = ProductStatus.ACTIVE;
     }
 
+    public void reserve() {
+        if (!active || status != ProductStatus.ACTIVE) {
+            throw new IllegalStateException("Only active products can be reserved");
+        }
+        this.status = ProductStatus.RESERVED;
+    }
+
+    public void releaseReservation() {
+        if (active && status == ProductStatus.RESERVED) {
+            this.status = ProductStatus.ACTIVE;
+        }
+    }
+
+    public boolean isAvailableForCart() {
+        return active && status == ProductStatus.ACTIVE;
+    }
+
     public void markImagePending() {
         this.active = false;
         this.status = ProductStatus.IMAGE_PENDING;
