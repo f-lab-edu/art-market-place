@@ -31,7 +31,7 @@ public class CartProduct {
     @Column(nullable = false)
     private Long cartId;
 
-    @Column(nullable = false)
+    @Column(name = "buyer_id")
     private Long buyerId;
 
     @Column(nullable = false)
@@ -67,5 +67,24 @@ public class CartProduct {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
+    }
+
+    public static CartProduct createForGuest(Long cartId, Long productId) {
+        LocalDateTime now = LocalDateTime.now();
+        return CartProduct.builder()
+                .cartId(cartId)
+                .productId(productId)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    /**
+     * 게스트 항목을 회원 카트로 이동한다. buyerId와 대상 cartId를 갱신한다.
+     */
+    public void assignToBuyerAndCart(Long buyerId, Long cartId) {
+        this.buyerId = buyerId;
+        this.cartId = cartId;
+        this.updatedAt = LocalDateTime.now();
     }
 }

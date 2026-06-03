@@ -189,3 +189,23 @@ export interface ProductCreateResponse {
   mainImageKey: string
   detailImageKeys: string[]
 }
+
+export type CartStatus = "ACTIVE" | "EXPIRED" | "DELETED"
+
+export interface CartProductSummary {
+  cartProductId: number
+  productId: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CartResponse {
+  // 빈 장바구니(활성 카트 없음) 응답에서는 cartId가 0/누락일 수 있다.
+  cartId?: number
+  buyerId: number
+  status: CartStatus
+  expiresAt: string
+  createdAt: string
+  updatedAt: string
+  products: CartProductSummary[]
+}

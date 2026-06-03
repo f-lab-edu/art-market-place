@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
@@ -16,15 +17,21 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@Table(name = "cart")
+@Table(
+        name = "cart",
+        indexes = @Index(name = "idx_cart_guest_token", columnList = "guest_token")
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Cart {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(name = "buyer_id")
     private Long buyerId;
+
+    @Column(name = "guest_token", length = 100)
+    private String guestToken;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -42,12 +49,14 @@ public class Cart {
     @Builder
     private Cart(
             Long buyerId,
+            String guestToken,
             CartStatus status,
             LocalDateTime expiresAt,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
         this.buyerId = buyerId;
+        this.guestToken = guestToken;
         this.status = status;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
@@ -63,6 +72,26 @@ public class Cart {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
+    }
+
+    public static Cart createForGuest(String guestToken, LocalDateTime expiresAt) {
+        LocalDateTime now = LocalDateTime.now();
+        return Cart.builder()
+                .guestToken(guestToken)
+                .status(CartStatus.ACTIVE)
+                .expiresAt(expiresAt)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    /**
+     * 게스트 카트를 회원 카트로 재소유한다. buyerId를 세팅하고 guestToken을 비운다.
+     */
+    public void assignToBuyer(Long buyerId) {
+        this.buyerId = buyerId;
+        this.guestToken = null;
+        this.updatedAt = LocalDateTime.now();
     }
 
     public boolean isActiveAt(LocalDateTime now) {

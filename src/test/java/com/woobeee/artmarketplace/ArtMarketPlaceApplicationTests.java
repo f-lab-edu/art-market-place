@@ -17,6 +17,7 @@ import com.woobeee.artmarketplace.blog.repository.CommentRepository;
 import com.woobeee.artmarketplace.blog.repository.LikeRepository;
 import com.woobeee.artmarketplace.blog.repository.PostRepository;
 import com.woobeee.artmarketplace.cart.service.CartService;
+import com.woobeee.artmarketplace.cart.service.CartMergeService;
 import com.woobeee.artmarketplace.product.service.ProductImageStorageService;
 import com.woobeee.artmarketplace.product.service.ProductService;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -41,6 +42,9 @@ class ArtMarketPlaceApplicationTests {
 
     @MockitoBean
     private CartService cartService;
+
+    @MockitoBean
+    private CartMergeService cartMergeService;
 
     @MockitoBean
     private TokenStore tokenStore;

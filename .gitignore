@@ -14,6 +14,7 @@ target/
 .mvn/wrapper/maven-wrapper.jar
 
 # Runtime files
+**/logs/*
 logs/
 *.log
 

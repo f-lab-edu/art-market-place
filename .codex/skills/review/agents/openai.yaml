@@ -1,4 +1,0 @@
-interface:
-  display_name: "Review"
-  short_description: "Review changes against project rules"
-  default_prompt: "Use $review to review the current repository changes."

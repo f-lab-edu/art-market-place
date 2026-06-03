@@ -26,7 +26,7 @@ public class CartController {
     private final CartService cartService;
 
     @GetMapping
-    @Operation(summary = "장바구니 조회", description = "장바구니를 조회하고 활성 장바구니의 상품 락을 20분 연장합니다.")
+    @Operation(summary = "장바구니 조회", description = "장바구니를 조회하고 활성 장바구니의 상품 락을 20분 연장합니다. cartId가 0이면 구매자의 최신 활성 장바구니를 반환하며, 활성 장바구니가 없으면 빈 장바구니를 반환합니다(새로 생성하지 않음).")
     public ApiResponse<CartResponse> getCart(
             @PathVariable Long buyerId,
             @PathVariable Long cartId

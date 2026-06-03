@@ -3,9 +3,11 @@
 import Link from "next/link"
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Home,
+  Loader2,
   LogIn,
   LogOut,
   Moon,
@@ -21,7 +23,7 @@ import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { productAPI } from "@/lib/api"
+import { cartAPI, productAPI } from "@/lib/api"
 import { ProductSummary } from "@/lib/types"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -323,6 +325,27 @@ export default function HomePage() {
 
 function ProductCard({ product }: { product: ProductSummary }) {
   const src = product.thumbnailImageUrls[0] ?? product.mainImageUrl
+  const { isAuthenticated, isSeller, memberId } = useAuth()
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState(false)
+
+  const canAddToCart = isAuthenticated && !isSeller && memberId != null
+
+  const handleAddToCart = async () => {
+    if (memberId == null || adding) {
+      return
+    }
+    setAdding(true)
+    try {
+      await cartAPI.addProduct(memberId, product.productId)
+      setAdded(true)
+      window.setTimeout(() => setAdded(false), 1500)
+    } catch {
+      // apiRequest가 사용자에게 alert로 안내한다.
+    } finally {
+      setAdding(false)
+    }
+  }
 
   return (
     <article className="group self-start overflow-hidden rounded-md border bg-background">
@@ -370,6 +393,24 @@ function ProductCard({ product }: { product: ProductSummary }) {
             </span>
           ))}
         </div>
+        {canAddToCart && (
+          <Button
+            variant={added ? "secondary" : "outline"}
+            size="sm"
+            className="h-8 w-full"
+            disabled={adding}
+            onClick={handleAddToCart}
+          >
+            {adding ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : added ? (
+              <Check className="h-4 w-4" />
+            ) : (
+              <ShoppingCart className="h-4 w-4" />
+            )}
+            {added ? "담음" : "담기"}
+          </Button>
+        )}
       </div>
     </article>
   )

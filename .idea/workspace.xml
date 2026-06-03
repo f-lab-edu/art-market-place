@@ -4,14 +4,64 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="74f3741e-e641-40ae-afa3-d3129e2d1f5c" name="Changes" comment="" />
+    <list default="true" id="74f3741e-e641-40ae-afa3-d3129e2d1f5c" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/docs/_global/adr/ADR-002-redis.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/_global/adr/ADR-003-kafka.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/_global/adr/ADR-004-minio.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/auth/PRD.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/auth/adr/ADR-001-authdevice.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/blog/PRD.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/blog/adr/ADR-001-postpaging.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/cart/PRD.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/cart/adr/ADR-001-usercart.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/product/PRD.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/product/adr/ADR-001-imageupload.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.codex/settings.json" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.codex/skills/harness/SKILL.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.codex/skills/harness/agents/openai.yaml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.codex/skills/review/SKILL.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.codex/skills/review/agents/openai.yaml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/AGENTS.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/ADR.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/_global/adr/ADR-001-postgresql.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/ARCHITECTURE.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/ARCHITECTURE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/PRD.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/_global/PRD.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/_ddl.sql" beforeDir="false" afterPath="$PROJECT_DIR$/docs/_ddl.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/front/app/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/front/app/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/front/lib/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/front/lib/api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/front/lib/errors/error-messages.ts" beforeDir="false" afterPath="$PROJECT_DIR$/front/lib/errors/error-messages.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/front/lib/types.ts" beforeDir="false" afterPath="$PROJECT_DIR$/front/lib/types.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/front/tsconfig.tsbuildinfo" beforeDir="false" afterPath="$PROJECT_DIR$/front/tsconfig.tsbuildinfo" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/execute.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/test_execute.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/request/BuyerSignupRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/request/BuyerSignupRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/request/LoginRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/api/request/LoginRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/AuthService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/AuthService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/RedisGoogleAuthorizationStateStore.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/RedisGoogleAuthorizationStateStore.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/dto/GoogleAuthorizationContext.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/service/dto/GoogleAuthorizationContext.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/api/response/CartResponse.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/api/response/CartResponse.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/controller/CartController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/controller/CartController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/entity/Cart.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/entity/Cart.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/entity/CartProduct.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/entity/CartProduct.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/repository/CartRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/repository/CartRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/service/CartService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/cart/service/CartService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/controller/ProductController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/controller/ProductController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/product/service/ProductService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/AuthControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/controller/AuthControllerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/service/AuthServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/auth/service/AuthServiceTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/cart/controller/CartControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/cart/controller/CartControllerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/cart/service/CartServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/cart/service/CartServiceTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/woobeee/artmarketplace/product/service/ProductServiceTest.java" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="4181" />
+    <option name="cachedIndexableFilesCount" value="3344" />
   </component>
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
@@ -68,6 +118,8 @@
   "keyToString": {
     "JUnit.AccessTokenProviderTest.generateAccessToken_containsExpectedClaims.executor": "Run",
     "JUnit.AuthTokenServiceImplTest.executor": "Run",
+    "JUnit.CartServiceTest.addProductCreatesActiveCartAndLocksProductForBuyer.executor": "Run",
+    "JUnit.CartServiceTest.executor": "Run",
     "JUnit.IdempotencyAspectTest.executor": "Run",
     "JUnit.IdempotencyServiceImplTest.begin_whenFirstRequest_returnsFreshProceedResult.executor": "Run",
     "JUnit.IdempotencyServiceImplTest.executor": "Run",
@@ -98,7 +150,7 @@
     "Spring Boot.AuthApplication.executor": "Run",
     "git-widget-placeholder": "feature/16",
     "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/Users/administrator/Documents/projects/art-market-place/src/main/java/com/woobeee/artmarketplace/blog",
+    "last_opened_file_path": "/Users/administrator/Documents/projects/art-market-place/docs/_global/adr",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -118,17 +170,18 @@
 }]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/blog" />
-      <recent name="$PROJECT_DIR$" />
-      <recent name="$PROJECT_DIR$/src/main/java/com/woobeee/artmarketplace/auth/exception" />
-      <recent name="$PROJECT_DIR$/auth/src/main/java/com/woobeee/auth/repository" />
-      <recent name="$PROJECT_DIR$/auth/src/main/java/com/woobeee/auth" />
+      <recent name="$PROJECT_DIR$/docs/_global/adr" />
+      <recent name="$PROJECT_DIR$/docs/_global" />
+      <recent name="$PROJECT_DIR$/docs/auth" />
+      <recent name="$PROJECT_DIR$/docs/blog" />
+      <recent name="$PROJECT_DIR$/docs/cart" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/docs/product" />
+      <recent name="$PROJECT_DIR$/docs/product/adr" />
       <recent name="$PROJECT_DIR$" />
       <recent name="$PROJECT_DIR$/docs" />
       <recent name="$PROJECT_DIR$/.docker-compose" />
-      <recent name="$PROJECT_DIR$/.docker-compose/config" />
     </key>
     <key name="CopyClassDialog.RECENTS_KEY">
       <recent name="com.woobeee.artmarketplace.product.api" />
@@ -160,32 +213,33 @@
     </option>
   </component>
   <component name="RunManager" selected="Spring Boot.ArtMarketPlaceApplication">
-    <configuration name="AuthTokenServiceImplTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
-      <module name="auth" />
+    <configuration name="CartServiceTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="art-market-place" />
       <extension name="coverage">
         <pattern>
-          <option name="PATTERN" value="com.woobeee.auth.service.*" />
+          <option name="PATTERN" value="com.woobeee.artmarketplace.cart.service.*" />
           <option name="ENABLED" value="true" />
         </pattern>
       </extension>
-      <option name="PACKAGE_NAME" value="com.woobeee.auth.service" />
-      <option name="MAIN_CLASS_NAME" value="com.woobeee.auth.service.AuthTokenServiceImplTest" />
+      <option name="PACKAGE_NAME" value="com.woobeee.artmarketplace.cart.service" />
+      <option name="MAIN_CLASS_NAME" value="com.woobeee.artmarketplace.cart.service.CartServiceTest" />
       <option name="TEST_OBJECT" value="class" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
     </configuration>
-    <configuration name="OauthUserCredentialServiceImplTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
-      <module name="auth" />
+    <configuration name="CartServiceTest.addProductCreatesActiveCartAndLocksProductForBuyer" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="art-market-place" />
       <extension name="coverage">
         <pattern>
-          <option name="PATTERN" value="com.woobeee.auth.service.*" />
+          <option name="PATTERN" value="com.woobeee.artmarketplace.cart.service.*" />
           <option name="ENABLED" value="true" />
         </pattern>
       </extension>
-      <option name="PACKAGE_NAME" value="com.woobeee.auth.service" />
-      <option name="MAIN_CLASS_NAME" value="com.woobeee.auth.service.OauthUserCredentialServiceImplTest" />
-      <option name="TEST_OBJECT" value="class" />
+      <option name="PACKAGE_NAME" value="com.woobeee.artmarketplace.cart.service" />
+      <option name="MAIN_CLASS_NAME" value="com.woobeee.artmarketplace.cart.service.CartServiceTest" />
+      <option name="METHOD_NAME" value="addProductCreatesActiveCartAndLocksProductForBuyer" />
+      <option name="TEST_OBJECT" value="method" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -247,11 +301,11 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="JUnit.CartServiceTest" />
+        <item itemvalue="JUnit.CartServiceTest.addProductCreatesActiveCartAndLocksProductForBuyer" />
         <item itemvalue="JUnit.UserCredentialControllerIntegrationTest" />
         <item itemvalue="JUnit.OutboxSendingRecoverySchedulerTest" />
         <item itemvalue="JUnit.OutboxProducerSchedulerTest" />
-        <item itemvalue="JUnit.OauthUserCredentialServiceImplTest" />
-        <item itemvalue="JUnit.AuthTokenServiceImplTest" />
       </list>
     </recent_temporary>
   </component>
@@ -284,7 +338,9 @@
       <workItem from="1777950702377" duration="10967000" />
       <workItem from="1779369149007" duration="616000" />
       <workItem from="1779369777282" duration="6282000" />
-      <workItem from="1779624648039" duration="6575000" />
+      <workItem from="1779624648039" duration="10038000" />
+      <workItem from="1780127358377" duration="5044000" />
+      <workItem from="1780460153729" duration="3932000" />
     </task>
     <servers />
   </component>

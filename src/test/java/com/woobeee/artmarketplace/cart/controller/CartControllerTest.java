@@ -102,6 +102,7 @@ class CartControllerTest {
         return new CartResponse(
                 10L,
                 1L,
+                null,
                 status,
                 now.plusMinutes(20),
                 now,

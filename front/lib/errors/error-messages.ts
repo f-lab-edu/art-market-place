@@ -9,6 +9,12 @@ export const errorMessageMap = {
         "signIn_userConflict": "이미 가입된 사용자입니다.",
         "login_userNotFound": "존재하지 않는 사용자입니다.",
         "login_passwordNotMatch": "비밀번호가 일치하지 않습니다.",
+        "Product is locked by another cart": "다른 구매자가 예약 중인 상품입니다.",
+        "Product is not available": "현재 담을 수 없는 상품입니다.",
+        "Buyer not found": "구매자 정보를 찾을 수 없습니다. 다시 로그인해 주세요.",
+        "Cart not found": "장바구니를 찾을 수 없습니다.",
+        "Product not found": "상품을 찾을 수 없습니다.",
+        "Cart has been deleted": "이미 삭제된 장바구니입니다.",
 
     },
     en: {
@@ -20,5 +26,11 @@ export const errorMessageMap = {
         "signIn_userConflict": "User already registered.",
         "login_userNotFound": "User not found.",
         "login_passwordNotMatch": "Password does not match.",
+        "Product is locked by another cart": "This item is reserved by another buyer.",
+        "Product is not available": "This item cannot be added right now.",
+        "Buyer not found": "Buyer not found. Please sign in again.",
+        "Cart not found": "Cart not found.",
+        "Product not found": "Product not found.",
+        "Cart has been deleted": "This cart has already been deleted.",
     },
 } as const

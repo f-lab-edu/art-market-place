@@ -13,6 +13,8 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
 
     Optional<Cart> findFirstByBuyerIdAndStatusOrderByCreatedAtDesc(Long buyerId, CartStatus status);
 
+    Optional<Cart> findFirstByGuestTokenAndStatusOrderByCreatedAtDesc(String guestToken, CartStatus status);
+
     List<Cart> findByStatusAndExpiresAtBefore(CartStatus status, LocalDateTime expiresAt);
 
     List<Cart> findByIdInAndStatusAndExpiresAtAfter(Collection<Long> ids, CartStatus status, LocalDateTime expiresAt);

@@ -7,6 +7,7 @@ import java.util.List;
 public record CartResponse(
         Long cartId,
         Long buyerId,
+        String guestToken,
         CartStatus status,
         LocalDateTime expiresAt,
         LocalDateTime createdAt,

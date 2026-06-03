@@ -7,6 +7,7 @@ import com.woobeee.artmarketplace.product.api.request.ProductImageRecoveryReques
 import com.woobeee.artmarketplace.product.api.response.ProductCreateResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductImageRecoveryResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductListResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductSummaryResponse;
 import com.woobeee.artmarketplace.product.entity.Product;
 import com.woobeee.artmarketplace.product.entity.ProductImage;
 import com.woobeee.artmarketplace.product.entity.ProductImageType;
@@ -111,6 +112,52 @@ class ProductServiceTest {
         assertThat(response.contents().get(0).detailImageKeys()).containsExactly("products/99/detail.jpg");
         assertThat(response.contents().get(0).detailImageUrls())
                 .containsExactly("http://localhost:9000/woobeee/products/99/detail.jpg?signature=detail");
+    }
+
+    // PROD-AC-11
+    @Test
+    void getProductReturnsSingleProductWithSellerNicknameImagesAndTags() {
+        Product product = productWithId(99L);
+        product.activate();
+        product.reserve();
+        Seller seller = sellerWithId(7L, "artist-nick");
+        ProductImage mainImage = image(99L, "products/99/main.jpg", ProductImageType.MAIN, 0);
+        ProductImage detailImage = image(99L, "products/99/detail.jpg", ProductImageType.DETAIL, 1);
+        ProductTag productTag = ProductTag.create(99L, 11L);
+
+        when(productRepository.findById(99L)).thenReturn(Optional.of(product));
+        when(sellerRepository.findById(7L)).thenReturn(Optional.of(seller));
+        when(productImageRepository.findByProductIdInOrderByProductIdAscSortOrderAsc(List.of(99L)))
+                .thenReturn(List.of(mainImage, detailImage));
+        when(productTagRepository.findByProductIdIn(List.of(99L))).thenReturn(List.of(productTag));
+        when(tagRepository.findAllById(List.of(11L))).thenReturn(List.of(tagWithId("oil", 11L)));
+        when(productImageStorageService.createPresignedDownloadUrl("products/99/main.jpg"))
+                .thenReturn("http://localhost:9000/woobeee/products/99/main.jpg?signature=main");
+        when(productImageStorageService.createPresignedDownloadUrl("products/99/detail.jpg"))
+                .thenReturn("http://localhost:9000/woobeee/products/99/detail.jpg?signature=detail");
+
+        ProductSummaryResponse response = productService.getProduct(99L);
+
+        assertThat(response.productId()).isEqualTo(99L);
+        assertThat(response.sellerId()).isEqualTo(7L);
+        assertThat(response.artist()).isEqualTo("artist-nick");
+        assertThat(response.status()).isEqualTo(ProductStatus.RESERVED);
+        assertThat(response.tags()).containsExactly("oil");
+        assertThat(response.mainImageKey()).isEqualTo("products/99/main.jpg");
+        assertThat(response.mainImageUrl())
+                .isEqualTo("http://localhost:9000/woobeee/products/99/main.jpg?signature=main");
+        assertThat(response.detailImageKeys()).containsExactly("products/99/detail.jpg");
+    }
+
+    // PROD-AC-12
+    @Test
+    void getProductThrowsNotFoundWhenProductMissing() {
+        when(productRepository.findById(404L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.getProduct(404L))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("404 NOT_FOUND")
+                .hasMessageContaining("Product not found");
     }
 
     @Test
