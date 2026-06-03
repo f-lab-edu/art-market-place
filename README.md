@@ -8,16 +8,17 @@
 
 ```text
 art-market-place
-|-- AGENTS.md
-|   `-- Codex 작업 규칙과 문서 읽기 순서
+|-- CLAUDE.md           : Claude Code 작업 규칙과 문서 읽기 순서
 |-- docs/
-|   |-- PRD.md          : 제품 목표와 범위
 |   |-- ARCHITECTURE.md : 시스템 경계, 모듈, 주요 데이터 흐름
-|   |-- ADR.md          : 기술적 의사결정과 근거
 |   |-- FRONTEND.md     : 프론트엔드 구조와 규칙
-|   `-- DESIGN.md       : 디자인 가이드
+|   |-- DESIGN.md       : 디자인 가이드
+|   |-- _global/
+|   |   |-- PRD.md      : 전체 제품 목표와 범위
+|   |   `-- adr/        : 인프라 의사결정 (postgresql, redis, kafka, minio)
+|   `-- <domain>/       : 도메인별(auth, product, cart, blog) PRD.md 와 adr/
 |-- .codex/
-|   |-- settings.json   : Codex/Harness용 검증 명령과 위험 명령 패턴
+|   |-- settings.json   : Harness용 검증 명령과 위험 명령 패턴
 |   `-- skills/
 |       |-- harness/    : Harness phase/step 실행 워크플로우
 |       `-- review/     : 규칙 기반 변경사항 리뷰
@@ -53,8 +54,11 @@ Harness 실행기 자체 검증:
 
 작업 전에는 다음 문서를 먼저 확인합니다.
 
-1. `docs/PRD.md`
+1. `docs/_global/PRD.md`
 2. `docs/ARCHITECTURE.md`
-3. `docs/ADR.md`
-4. `docs/FRONTEND.md`
-5. `docs/DESIGN.md`
+3. `docs/_global/adr/`
+4. 작업 도메인의 `docs/<domain>/PRD.md` 와 `docs/<domain>/adr/`
+5. `docs/FRONTEND.md`
+6. `docs/DESIGN.md`
+
+Claude Code 작업 규칙은 `CLAUDE.md`를 참고합니다.

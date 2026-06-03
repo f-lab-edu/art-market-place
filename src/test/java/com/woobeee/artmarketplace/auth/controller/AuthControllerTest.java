@@ -50,7 +50,7 @@ class AuthControllerTest {
 
     @Test
     void signupBuyerReturnsAuthorizationResponse() throws Exception {
-        BuyerSignupRequest request = new BuyerSignupRequest("buyer-nick", true, true, "ios");
+        BuyerSignupRequest request = new BuyerSignupRequest("buyer-nick", true, true, "ios", null);
         GoogleAuthorizationResponse response = new GoogleAuthorizationResponse(
                 "https://accounts.google.com/o/oauth2/v2/auth?state=state-123",
                 "state-123",
@@ -73,7 +73,7 @@ class AuthControllerTest {
 
     @Test
     void loginReturnsAuthorizationResponse() throws Exception {
-        LoginRequest request = new LoginRequest(MemberType.BUYER, "android");
+        LoginRequest request = new LoginRequest(MemberType.BUYER, "android", null);
         GoogleAuthorizationResponse response = new GoogleAuthorizationResponse(
                 "https://accounts.google.com/o/oauth2/v2/auth?state=login-state",
                 "login-state",
@@ -115,7 +115,7 @@ class AuthControllerTest {
 
     @Test
     void signupBuyerRejectsInvalidRequestBody() throws Exception {
-        BuyerSignupRequest request = new BuyerSignupRequest(" ", true, true, "ios");
+        BuyerSignupRequest request = new BuyerSignupRequest(" ", true, true, "ios", null);
 
         mockMvc.perform(post("/api/auth/signup/buyers")
                         .contentType(MediaType.APPLICATION_JSON)

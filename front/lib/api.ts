@@ -2,6 +2,7 @@
 
 import {
     ApiResponse,
+    CartResponse,
     GetCommentResponse,
     GetPostResponse,
     GetPostsResponse,
@@ -11,6 +12,7 @@ import {
     ProductCreateRequest,
     ProductCreateResponse,
     ProductListResponse,
+    ProductSummary,
     ProductsParams,
     PostsParams,
     TokenResponse
@@ -246,9 +248,9 @@ export const apiRequest = async (
 
             try {
                 const errorData = await response.json()
-                code = errorData?.header?.successful === false
-                    ? errorData?.header?.message ?? "unknown"
-                    : "unknown"
+                const header = errorData?.header
+                const failed = header?.successful === false || header?.isSuccessful === false
+                code = failed ? header?.message ?? "unknown" : "unknown"
                 description = getFriendlyErrorMessage(code)
 
                 console.log(description)
@@ -452,6 +454,19 @@ export const productAPI = {
         return apiResponse.data
     },
 
+    getProduct: async (productId: number): Promise<ProductSummary> => {
+        const response = await apiRequest(`/api/products/${productId}`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<ProductSummary> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "상품을 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
     createImagePresignedUrl: async (file: File): Promise<PresignedUploadResponse> => {
         const response = await apiRequest("/api/products/images", {
             method: "POST",
@@ -492,6 +507,71 @@ export const productAPI = {
         const apiResponse: ApiResponse<ProductCreateResponse> = await response.json()
         if (!isApiSuccessful(apiResponse)) {
             throw new Error(apiResponse.header.message || "상품 등록에 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+}
+
+// 장바구니 API
+// cartId=0은 "구매자의 현재 활성 장바구니"를 의미하는 sentinel이다.
+// 조회/추가 모두 0으로 호출하면 백엔드가 활성 장바구니를 찾아준다.
+const CURRENT_CART = 0
+
+export const cartAPI = {
+    getCart: async (buyerId: number): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/carts/${CURRENT_CART}`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니를 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    addProduct: async (buyerId: number, productId: number): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/carts/${CURRENT_CART}`, {
+            method: "POST",
+            body: JSON.stringify({ productId }),
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니에 담지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    removeProduct: async (
+        buyerId: number,
+        cartId: number,
+        productId: number
+    ): Promise<CartResponse> => {
+        const response = await apiRequest(
+            `/api/buyers/${buyerId}/carts/${cartId}/products/${productId}`,
+            { method: "DELETE" }
+        )
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "상품을 삭제하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    clearCart: async (buyerId: number, cartId: number): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/carts/${cartId}`, {
+            method: "DELETE",
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니를 비우지 못했습니다.")
         }
 
         return apiResponse.data

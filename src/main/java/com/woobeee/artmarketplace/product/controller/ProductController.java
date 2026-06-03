@@ -8,6 +8,7 @@ import com.woobeee.artmarketplace.product.api.response.PresignedUploadResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductCreateResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductImageRecoveryResponse;
 import com.woobeee.artmarketplace.product.api.response.ProductListResponse;
+import com.woobeee.artmarketplace.product.api.response.ProductSummaryResponse;
 import com.woobeee.artmarketplace.product.service.ProductImageStorageService;
 import com.woobeee.artmarketplace.product.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,6 +46,17 @@ public class ProductController {
     ) {
         ProductListResponse response = productService.getProducts(page, size, q, tag, artist);
         return ApiResponse.success(response, "Products fetched");
+    }
+
+    @GetMapping("/{productId}")
+    @Operation(
+            summary = "상품 단건 조회",
+            description = "상품 ID로 단건 상품을 조회합니다. 상태와 무관하게 반환하므로 장바구니에 담긴 RESERVED 상품도 조회됩니다.")
+    public ApiResponse<ProductSummaryResponse> getProduct(
+            @PathVariable Long productId
+    ) {
+        ProductSummaryResponse response = productService.getProduct(productId);
+        return ApiResponse.success(response, "Product fetched");
     }
 
     @PostMapping("/images")

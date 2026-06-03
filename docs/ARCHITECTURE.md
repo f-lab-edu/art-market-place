@@ -9,8 +9,7 @@ art-market-place
 |-- src/                  Spring Boot 백엔드
 |-- front/                Next.js 프론트엔드
 |-- docs/                 제품/아키텍처/기술결정 문서
-|-- scripts/              Harness 실행기와 검증 테스트
-|-- .codex/               Codex 스킬과 Harness 검증 설정
+|-- .claude/              project 범위 claude 스킬, 설정
 |-- .docker-compose/      로컬 PostgreSQL, Redis, Kafka, MinIO 구성
 `-- pom.xml               백엔드 Maven 설정
 ```
@@ -32,10 +31,22 @@ art-market-place
 
 - Controller: `ProductController`
 - Service: `ProductService`, `ProductImageStorageService`
-- Repository: 단순 CRUD는 Spring Data JPA, 커스텀 목록 조회는 QueryDSL fragment
+- Repository: 단순 CRUD는 Spring Data JPA, 커스텀 목록 조회는 로우 쿼리(Native SQL, 기존 QueryDSL fragment는 마이그레이션 대상)
 - Entity: `Product`, `ProductImage`, `ProductTag`, `Tag`
 - Event: 이미지 등록 후 스토리지 이동 처리를 위한 이벤트 리스너
 - Storage: S3 호환 스토리지 설정과 Presigned URL 생성
+
+### `cart`
+
+구매자(회원) 및 게스트(비회원) 장바구니, 장바구니 상품 추가/삭제, 상품 단위 임시 락을 담당한다.
+
+- Controller: `CartController`(회원 `/api/buyers/{buyerId}/carts/{cartId}`), `GuestCartController`(게스트 `/api/guest/carts`, `Guest-Token` 헤더)
+- Service: `CartService`(소유자 추상화 `CartOwner` = `BuyerOwner`|`GuestOwner` 기준 동작), `CartMergeService`(회원 전환 시 병합)
+- Repository: `CartRepository`, `CartProductRepository`
+- Entity: `Cart`(`buyerId` nullable + `guestToken`), `CartProduct`(`buyerId` nullable), `CartStatus`
+- Event: `MemberAuthenticatedEvent{buyerId, guestToken}`(cart 소유) — auth가 발행, `CartMergeService`가 수신
+- Reservation: 장바구니 추가 성공 시 상품 상태를 `RESERVED`로 바꾸고, 활성 장바구니의 `expiresAt`을 기준으로 20분 예약을 관리한다. 회원/게스트 동일.
+- 상세: `docs/cart/adr/ADR-001-usercart.md`(예약 락), `docs/cart/adr/ADR-002-guestcart.md`(게스트 소유 모델·병합·이벤트).
 
 ### `blog`
 
@@ -43,7 +54,7 @@ art-market-place
 
 - Controller: `PostController`, `CategoryController`, `CommentController`, `LikeController`
 - Service: 각 도메인별 interface/implementation 분리
-- Repository: 단순 CRUD는 Spring Data JPA, 검색/집계 조회는 QueryDSL fragment
+- Repository: 단순 CRUD는 Spring Data JPA, 검색/집계 조회는 로우 쿼리(Native SQL, 기존 QueryDSL fragment는 마이그레이션 대상)
 - Entity: `Post`, `Category`, `Comment`, `Like`
 - Support: 페이징, Redis 지원, 업로드 진행 스트림
 
@@ -54,7 +65,7 @@ art-market-place
 - `AccessTokenLoginIdHeaderFilter`: access token 기반 loginId 헤더 주입
 - `MutableHttpServletRequest`: 요청 헤더 조작을 위한 wrapper
 - `CorsConfig`: `/api/**` 요청에 대해 로컬 프론트 개발 서버와 운영 도메인의 CORS를 허용
-- `QuerydslConfig`: 커스텀 조회 구현에서 사용할 `JPAQueryFactory` 제공
+- `QuerydslConfig`: 기존 QueryDSL 조회용 `JPAQueryFactory` 제공. 로우 쿼리 마이그레이션 완료 후 제거 예정(ADR-001).
 
 ## 데이터 저장소
 
@@ -64,9 +75,10 @@ art-market-place
 
 ## 쿼리 구현 규칙
 
-- 문자열 기반 JPQL/SQL `@Query`는 repository에서 사용하지 않는다.
 - 단순 조회는 Spring Data JPA 파생 메서드로 유지한다.
-- 동적 조건, 집계, 조인/서브쿼리가 필요한 조회는 QueryDSL repository fragment로 구현한다.
+- 그 외 모든 커스텀 조회(동적 조건, 검색, 집계, 조인/서브쿼리, 목록)는 로우 쿼리(Native SQL)로 작성한다. QueryDSL은 더 이상 사용하지 않으며 기존 fragment는 마이그레이션 대상이다.
+- 로우 쿼리는 N+1을 해결한 형태(조인 일괄 조회 또는 식별자 배치 IN 조회)로 작성하고, 값은 바인딩 파라미터로만 주입한다.
+- 상세 정책: `docs/_global/adr/ADR-001-postgresql.md`.
 
 ## 주요 흐름
 
@@ -94,6 +106,30 @@ art-market-place
 4. artist 조건은 판매자 nickname 기준으로 필터링하고, tag 조건은 태그명 기준으로 필터링한다.
 5. 상품 이미지, 태그, 판매자 nickname을 batch 조회해 목록 응답으로 조합한다.
 6. 이미지 object key는 보관용으로 유지하고, 브라우저 렌더링에는 S3/MinIO presigned download URL을 내려준다.
+
+### 장바구니 흐름
+
+1. 클라이언트가 `POST /api/buyers/{buyerId}/carts/{cartId}`와 `productId`로 장바구니 상품 추가를 요청한다.
+2. `cartId`가 `0`이면 구매자의 활성 장바구니를 재사용하거나 새 장바구니를 생성한다.
+3. 서버는 구매자와 활성 상품 존재 여부를 확인한다.
+4. 동일 상품이 다른 활성 장바구니에 있고 해당 장바구니 `expiresAt`이 현재 시각 이후이면 `409 Conflict`로 거절한다.
+5. 추가 또는 조회에 성공한 활성 장바구니는 `expiresAt`을 현재 시각 기준 20분 뒤로 연장한다.
+6. 상품 추가 성공 시 `products.status`를 `RESERVED`로 바꿔 재고 1개 상품을 다른 사용자가 구매하지 못하게 한다.
+7. 장바구니 또는 장바구니 상품 삭제 시 관련 `cart_product` 행을 삭제하고 상품 상태를 `ACTIVE`로 복구한다.
+8. 만료된 장바구니는 `EXPIRED`로 바꾸고 담긴 `RESERVED` 상품을 `ACTIVE`로 복구한다.
+
+### 게스트 장바구니 흐름
+
+1. 비회원은 `/api/guest/carts`(`Guest-Token` 헤더)로 장바구니를 사용한다. 서비스는 `CartOwner`(`GuestOwner`) 기준으로 회원과 동일한 락/만료/충돌 로직을 공유한다.
+2. 첫 담기에서 `Guest-Token`이 없으면 서버가 `TokenGenerator`로 불투명 토큰을 발급하고 게스트 카트(`buyer_id=null`, `guest_token`)를 생성해 응답 `guestToken`으로 반환한다.
+3. 이후 요청은 같은 토큰의 최신 활성 카트를 재사용한다. 락 충돌 판정은 `cartId` 기준이라 회원/게스트 카트를 가리지 않는다.
+
+### 회원 전환 시 카트 병합 흐름 (cart ↔ auth 이벤트)
+
+1. 게스트가 BUYER로 로그인/회원가입할 때 `guestCartToken`을 함께 전달하면, auth는 토큰을 `GoogleAuthorizationContext`에 적재해 OAuth 콜백까지 유지한다.
+2. `auth.AuthService`는 BUYER 세션 발급 직후 토큰이 non-blank이면 `MemberAuthenticatedEvent{buyerId, guestToken}`를 발행한다. SELLER 분기는 발행하지 않는다.
+3. `cart.CartMergeService`가 **동기** 리스너로 발행 트랜잭션 안에서 병합을 수행해 로그인과 병합을 원자적으로 처리한다. 회원 카트가 없으면 게스트 카트를 re-own, 있으면 union(중복 1개 유지, 게스트 카트 `EXPIRED`, 회원 카트 락 연장)한다.
+4. 도메인 경계: 의존은 **auth → cart 단방향**이며 Spring `ApplicationEvent`로만 연결된다. 이벤트 타입은 cart가 소유하고 auth는 그 타입과 `ApplicationEventPublisher`만 import한다(cart의 service/repo/entity 미사용). cart → auth 기존 `BuyerRepository` 의존은 유지된다.
 
 ### 블로그 흐름
 

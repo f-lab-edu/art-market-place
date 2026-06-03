@@ -95,6 +95,22 @@ public class ProductService {
         return new ProductListResponse(productPage.hasNext(), contents);
     }
 
+    @Transactional(readOnly = true)
+    public ProductSummaryResponse getProduct(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+
+        String artist = sellerRepository.findById(product.getSellerId())
+                .map(Seller::getNickname)
+                .orElse(null);
+        List<ProductImage> images = productImageRepository
+                .findByProductIdInOrderByProductIdAscSortOrderAsc(List.of(productId));
+        List<String> tags = getTagsByProductId(List.of(productId))
+                .getOrDefault(productId, List.of());
+
+        return toSummaryResponse(product, artist, images, tags);
+    }
+
     @Transactional
     public ProductCreateResponse createProduct(ProductCreateRequest request) {
         String mainImageKey = request.mainImageKey().trim();

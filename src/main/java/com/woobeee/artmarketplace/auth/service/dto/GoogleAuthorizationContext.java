@@ -10,6 +10,7 @@ public record GoogleAuthorizationContext(
         String nickname,
         boolean termsAgreed,
         boolean privacyPolicyAgreed,
-        String businessRegistrationCertificateUrl
+        String businessRegistrationCertificateUrl,
+        String guestCartToken
 ) {
 }

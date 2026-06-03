@@ -8,6 +8,7 @@ public record LoginRequest(
         @NotNull(message = "Member type is required")
         MemberType memberType,
         @NotBlank(message = "Device is required")
-        String device
+        String device,
+        String guestCartToken
 ) {
 }

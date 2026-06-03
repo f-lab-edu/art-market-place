@@ -30,7 +30,8 @@ public class RedisGoogleAuthorizationStateStore implements GoogleAuthorizationSt
                 "privacyPolicyAgreed", String.valueOf(context.privacyPolicyAgreed()),
                 "businessRegistrationCertificateUrl", context.businessRegistrationCertificateUrl() == null
                         ? ""
-                        : context.businessRegistrationCertificateUrl()
+                        : context.businessRegistrationCertificateUrl(),
+                "guestCartToken", context.guestCartToken() == null ? "" : context.guestCartToken()
         ));
         redisTemplate.expire(key, java.time.Duration.ofSeconds(googleOauthProperties.getAuthorizationStateTtlSeconds()));
     }
@@ -58,7 +59,8 @@ public class RedisGoogleAuthorizationStateStore implements GoogleAuthorizationSt
                 readString(values, "nickname"),
                 Boolean.parseBoolean(readString(values, "termsAgreed")),
                 Boolean.parseBoolean(readString(values, "privacyPolicyAgreed")),
-                normalizeBlank(readString(values, "businessRegistrationCertificateUrl"))
+                normalizeBlank(readString(values, "businessRegistrationCertificateUrl")),
+                normalizeBlank(readString(values, "guestCartToken"))
         ));
     }
 

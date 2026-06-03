@@ -72,7 +72,7 @@ class AuthServiceTest {
     @Test
     void signupBuyerCreatesAuthorizationResponseAndStoresContext() {
         mockAuthorizationProperties();
-        BuyerSignupRequest request = new BuyerSignupRequest("buyer-nick", true, true, "ios");
+        BuyerSignupRequest request = new BuyerSignupRequest("buyer-nick", true, true, "ios", null);
         when(tokenGenerator.nextToken()).thenReturn("state-123");
 
         GoogleAuthorizationResponse response = authService.signupBuyer(request);
@@ -98,7 +98,7 @@ class AuthServiceTest {
     @Test
     void loginCreatesAuthorizationResponseAndStoresContext() {
         mockAuthorizationProperties();
-        LoginRequest request = new LoginRequest(MemberType.BUYER, "android");
+        LoginRequest request = new LoginRequest(MemberType.BUYER, "android", null);
         when(tokenGenerator.nextToken()).thenReturn("login-state");
 
         GoogleAuthorizationResponse response = authService.login(request);
@@ -125,6 +125,7 @@ class AuthServiceTest {
                 "buyer-nick",
                 true,
                 true,
+                null,
                 null
         );
         when(googleAuthorizationStateStore.find("state-123")).thenReturn(Optional.of(context));
@@ -173,6 +174,7 @@ class AuthServiceTest {
                 null,
                 false,
                 false,
+                null,
                 null
         );
         when(googleAuthorizationStateStore.find("state-123")).thenReturn(Optional.of(context));

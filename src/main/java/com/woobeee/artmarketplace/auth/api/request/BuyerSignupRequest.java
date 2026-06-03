@@ -13,6 +13,7 @@ public record BuyerSignupRequest(
         @AssertTrue(message = "Privacy policy agreement is required")
         boolean privacyPolicyAgreed,
         @NotBlank(message = "Device is required")
-        String device
+        String device,
+        String guestCartToken
 ) {
 }

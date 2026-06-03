@@ -15,12 +15,14 @@ import com.woobeee.artmarketplace.auth.service.dto.GoogleAuthorizationAction;
 import com.woobeee.artmarketplace.auth.service.dto.GoogleAuthorizationContext;
 import com.woobeee.artmarketplace.auth.service.dto.GoogleIdentity;
 import com.woobeee.artmarketplace.auth.token.TokenGenerator;
+import com.woobeee.artmarketplace.cart.event.MemberAuthenticatedEvent;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +44,7 @@ public class AuthService {
     private final GoogleOauthProperties googleOauthProperties;
     private final TokenGenerator tokenGenerator;
     private final TokenService tokenService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public GoogleAuthorizationResponse signupBuyer(BuyerSignupRequest request) {
         return createAuthorizationResponse(new GoogleAuthorizationContext(
@@ -52,7 +55,8 @@ public class AuthService {
                 request.nickname().trim(),
                 request.termsAgreed(),
                 request.privacyPolicyAgreed(),
-                null
+                null,
+                normalizeOptionalText(request.guestCartToken())
         ));
     }
 
@@ -65,7 +69,8 @@ public class AuthService {
                 request.nickname().trim(),
                 request.termsAgreed(),
                 request.privacyPolicyAgreed(),
-                normalizeOptionalText(request.businessRegistrationCertificateUrl())
+                normalizeOptionalText(request.businessRegistrationCertificateUrl()),
+                null
         ));
     }
 
@@ -78,7 +83,8 @@ public class AuthService {
                 null,
                 false,
                 false,
-                null
+                null,
+                normalizeOptionalText(request.guestCartToken())
         ));
     }
 
@@ -144,7 +150,9 @@ public class AuthService {
                 context.privacyPolicyAgreed()
         ));
 
-        return createSession(buyer.getId(), "ROLE_BUYER", context.device(), ip);
+        TokenResponse session = createSession(buyer.getId(), "ROLE_BUYER", context.device(), ip);
+        publishGuestCartMerge(buyer.getId(), context.guestCartToken());
+        return session;
     }
 
     private TokenResponse signupSeller(GoogleIdentity identity, GoogleAuthorizationContext context, String ip) {
@@ -172,13 +180,25 @@ public class AuthService {
         return switch (context.memberType()) {
             case BUYER -> buyerRepository.findByGoogleSubject(identity.subject())
                     .filter(Buyer::isActive)
-                    .map(buyer -> createSession(buyer.getId(), context.memberType().roleName(), context.device(), ip))
+                    .map(buyer -> {
+                        TokenResponse session =
+                                createSession(buyer.getId(), context.memberType().roleName(), context.device(), ip);
+                        publishGuestCartMerge(buyer.getId(), context.guestCartToken());
+                        return session;
+                    })
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Buyer is not registered"));
             case SELLER -> sellerRepository.findByGoogleSubject(identity.subject())
                     .filter(Seller::isActive)
                     .map(seller -> createSession(seller.getId(), context.memberType().roleName(), context.device(), ip))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller is not registered"));
         };
+    }
+
+    private void publishGuestCartMerge(Long buyerId, String guestCartToken) {
+        if (!StringUtils.hasText(guestCartToken)) {
+            return;
+        }
+        eventPublisher.publishEvent(new MemberAuthenticatedEvent(buyerId, guestCartToken));
     }
 
     private String nextCodeVerifier() {
