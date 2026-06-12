@@ -59,6 +59,57 @@
 | AUTH-AC-07 | Google callback에서 state/code 검증에 실패하면 인증을 거절한다 | `AuthServiceTest` |
 | AUTH-AC-08 | 구매자/판매자 회원가입이 성공하면 해당 엔티티를 `active=true`로 생성한다 | `AuthServiceTest` |
 
+## 회원 배송지 관리 (Member Address)
+
+모든 회원(buyer/seller)이 자신의 배송지를 관리한다. 소유자는 `(ownerId Long, ownerType BUYER|SELLER)` 복합으로 식별하며, 역할별 경로를 통해 접근한다. 설계: [`../superpowers/specs/2026-06-12-member-address-design.md`](../superpowers/specs/2026-06-12-member-address-design.md), 소유자 모델 결정: [`adr/ADR-004-address.md`](adr/ADR-004-address.md).
+
+### 엔드포인트
+
+`{role}` ∈ {`buyers`,`sellers`}, `{ownerId}` = 로그인 회원 PK.
+
+| 기능 | 메서드 · 경로 |
+| --- | --- |
+| 배송지 목록 조회 | `GET /api/{role}/{ownerId}/addresses` (기본배송지 우선, 최신순) |
+| 배송지 단건 조회 | `GET /api/{role}/{ownerId}/addresses/{addressId}` |
+| 배송지 생성 | `POST /api/{role}/{ownerId}/addresses` |
+| 배송지 수정 | `PUT /api/{role}/{ownerId}/addresses/{addressId}` |
+| 배송지 삭제 | `DELETE /api/{role}/{ownerId}/addresses/{addressId}` |
+| 기본배송지 지정 | `PATCH /api/{role}/{ownerId}/addresses/{addressId}/default` |
+
+`BuyerAddressController`/`SellerAddressController`는 경로(`ownerType`)만 다른 얇은 래퍼로, 공통 `AddressService`에 위임한다.
+
+### 기본배송지 규칙
+
+- 회원당 기본배송지는 정확히 1개다.
+- 첫 배송지는 자동으로 기본배송지가 된다.
+- 새 기본배송지를 지정하면 기존 기본배송지는 동일 트랜잭션에서 해제된다.
+- 기본배송지를 삭제하면 남은 배송지 중 가장 최근 것이 기본으로 승격된다(남은 게 없으면 기본 없음).
+
+### 필수 필드
+
+- 필수: `recipientName`, `phoneNumber`, `zipcode`, `address1`.
+- 선택: `name`(별칭), `address2`(상세주소).
+
+## 인수 기준 — 배송지 (Acceptance Criteria)
+
+| ID | 인수 기준 (Given–When–Then) | 커버 테스트 |
+| --- | --- | --- |
+| ADDR-AC-01 | 회원이 첫 배송지를 생성하면 `isDefault=true`인 기본배송지로 저장한다 | `AddressServiceTest` |
+| ADDR-AC-02 | 이미 배송지가 있는 회원이 새 배송지를 `isDefault=false`로 생성하면 기존 기본배송지는 유지하고 새 배송지는 비기본으로 저장한다 | `AddressServiceTest` |
+| ADDR-AC-03 | 이미 기본배송지가 있는 회원이 새 배송지를 `isDefault=true`로 생성하면 기존 기본배송지를 해제하고 새 배송지를 기본으로 저장한다(회원당 기본 정확히 1개) | `AddressServiceTest` |
+| ADDR-AC-04 | `recipientName`/`phoneNumber`/`zipcode`/`address1` 중 하나라도 비어 있으면 생성/수정은 `400`을 반환한다 | `AddressControllerTest` |
+| ADDR-AC-05 | 비기본 배송지에 기본 지정(`PATCH .../default`)을 하면 그 배송지를 기본으로 만들고 기존 기본배송지를 해제한다 | `AddressServiceTest` |
+| ADDR-AC-06 | 이미 기본인 배송지에 기본 지정을 해도 결과적으로 회원당 기본은 정확히 1개로 유지된다(멱등) | `AddressServiceTest` |
+| ADDR-AC-07 | 기본배송지를 삭제하면 남은 배송지 중 가장 최근(생성/수정 기준) 것을 기본으로 승격한다 | `AddressServiceTest` |
+| ADDR-AC-08 | 마지막 남은(유일한) 기본배송지를 삭제하면 회원에게 기본배송지가 없는 상태가 된다 | `AddressServiceTest` |
+| ADDR-AC-09 | 비기본 배송지를 삭제하면 기존 기본배송지는 그대로 유지된다 | `AddressServiceTest` |
+| ADDR-AC-10 | 배송지 목록 조회는 기본배송지를 가장 앞에 두고 그 외에는 최신순으로 정렬해 반환한다 | `AddressServiceTest` |
+| ADDR-AC-11 | 다른 회원 소유의 `addressId`를 조회/수정/삭제/기본지정하면 `404`를 반환한다(소유자 불일치) | `AddressServiceTest` |
+| ADDR-AC-12 | 존재하지 않는 `addressId`를 조회/수정/삭제/기본지정하면 `404`를 반환한다 | `AddressServiceTest` |
+| ADDR-AC-13 | `sellers` 경로로 생성한 배송지는 `buyers` 경로(동일 `ownerId`)에서 조회되지 않는다(`ownerType`로 소유자 격리) | `AddressServiceTest` |
+| ADDR-AC-14 | 배송지를 수정하면 변경 필드를 반영하고 `updatedAt`을 갱신한다 | `AddressServiceTest` |
+| ADDR-AC-15 | 같은 `ownerId`라도 `buyers`/`sellers` 경로는 각각 `AddressService`에 `ownerType=BUYER`/`SELLER`로 위임해 동일 로직을 수행한다 | `AddressControllerTest` |
+
 ## 설정
 
 - `oauth.google.*` (`application.yaml`): client-id/secret, redirect-uri, authorization-uri, token-uri, scope, state TTL, 타임아웃. (`GoogleOauthProperties`)

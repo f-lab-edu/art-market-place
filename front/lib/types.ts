@@ -190,6 +190,41 @@ export interface ProductCreateResponse {
   detailImageKeys: string[]
 }
 
+export type OwnerType = "BUYER" | "SELLER"
+
+export interface Address {
+  id: number
+  name: string | null
+  recipientName: string
+  phoneNumber: string
+  zipcode: string
+  address1: string
+  address2: string | null
+  isDefault: boolean
+  createdAt: string
+  updatedAt: string | null
+}
+
+export interface AddressCreateRequest {
+  name?: string | null
+  recipientName: string
+  phoneNumber: string
+  zipcode: string
+  address1: string
+  address2?: string | null
+  isDefault?: boolean
+}
+
+export interface AddressUpdateRequest {
+  name?: string | null
+  recipientName: string
+  phoneNumber: string
+  zipcode: string
+  address1: string
+  address2?: string | null
+  isDefault?: boolean
+}
+
 export type CartStatus = "ACTIVE" | "EXPIRED" | "DELETED"
 
 export interface CartProductSummary {

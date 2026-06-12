@@ -1,48 +1,50 @@
-# 03 — test-author 커버리지 (게스트 장바구니 + 회원 전환 병합)
+# 03 — test-author 커버리지 (회원 배송지 관리, auth 도메인)
 
-상태: 작성 완료. `./mvnw -o test -Dtest=CartServiceTest,CartMergeServiceTest` → **BUILD SUCCESS** (15 tests, 0 fail).
-회귀 확인: `AuthServiceTest, AuthControllerTest, CartControllerTest` → **BUILD SUCCESS** (11 tests, 0 fail).
+- 날짜: 2026-06-12
+- 담당: test-author
+- AC 출처: `docs/auth/PRD.md` → `## 인수 기준 — 배송지 (Acceptance Criteria)` (`ADDR-AC-01 .. ADDR-AC-15`)
+- 구현 출처: `_workspace/02_implementer_changes.md` (실제 시그니처/엔드포인트)
+- 작성 테스트:
+  - `src/test/java/com/woobeee/artmarketplace/auth/service/AddressServiceTest.java` (서비스 단위, Mockito — CartServiceTest 스타일)
+  - `src/test/java/com/woobeee/artmarketplace/auth/controller/AddressControllerTest.java` (`@WebMvcTest` — CartControllerTest/AuthControllerTest 스타일)
 
-## 신규 AC ↔ 테스트 매핑
+> 로컬 JDK 25 미설치로 컴파일/실행은 qa-verifier 담당. 본 작업은 시그니처 정합에 집중함.
 
-| AC ID | 테스트 클래스 · 메서드 | 핵심 단언 |
-| --- | --- | --- |
-| CART-AC-15 | `CartServiceTest#addGuestProductWithoutTokenCreatesGuestCartReservesProductAndReturnsIssuedToken` | 토큰 없는 게스트 담기 → `tokenGenerator.nextToken()` 발급, 게스트 카트 저장(buyerId=null), `CartResponse.guestToken` 반환, 상품 `RESERVED`, 항목 buyerId=null |
-| CART-AC-16 | `CartServiceTest#addGuestProductWithExistingTokenReusesActiveCartWithoutCreating` | 기존 토큰 활성 카트 재사용 → `cartRepository.save` never, `tokenGenerator.nextToken` never, 동일 cartId/guestToken 반환, 상품 `RESERVED` |
-| CART-AC-17 | `CartServiceTest#addGuestProductExpiresOldGuestCartAndReleasesReservedProducts` | 만료 게스트 카트 진입 → 카트 `EXPIRED`, 담겼던 상품 `ACTIVE` 복구 (lazy expireOldCarts) |
-| CART-AC-18 | `CartServiceTest#addGuestProductFailsWhenProductIsLockedByAnotherActiveCart` | 동일 상품이 다른 활성 카트(회원)에 점유 → `409 CONFLICT` "Product is locked by another cart" |
-| CART-AC-19 | `CartMergeServiceTest#onMemberAuthenticatedIsNoOpWhenGuestCartMissing`, `…IsNoOpWhenGuestCartIsEmpty` | 게스트 카트 없음/빈 카트 → 회원 카트 조회 never, 항목 delete never, 카트 상태 무변경(ACTIVE) |
-| CART-AC-20 | `CartMergeServiceTest#onMemberAuthenticatedReOwnsGuestCartWhenNoMemberActiveCart` | 회원 활성 카트 없음 → guestCart.assignToBuyer(buyerId=1, guestToken=null, ACTIVE 유지), 항목 buyerId=1·cartId 유지, delete never |
-| CART-AC-21 | `CartMergeServiceTest#onMemberAuthenticatedMovesGuestItemsIntoMemberCartKeepingDuplicatesOnce` | 회원 활성 카트 있음 → 고유 항목(99) 회원 카트로 이동(buyerId/cartId), 중복 항목(88) 게스트 행 `delete`, 게스트 카트 `EXPIRED`, 회원 카트 `ACTIVE` 락 now+20분 연장 |
-| CART-AC-22 | `CartMergeServiceTest#onMemberAuthenticatedIsNoOpWhenTokenIsBlank` | 토큰 null/blank → 어떤 저장소도 미접근(`verifyNoInteractions`). SELLER 미발행과 동치인 병합 측 방어 검증 (아래 주석 참조) |
+## AC ↔ 테스트 메서드 매핑
 
-## CART-AC-22 커버리지 방식 (주의)
+| AC | 테스트 클래스 | 테스트 메서드 | 핵심 단언 |
+| --- | --- | --- | --- |
+| ADDR-AC-01 | AddressServiceTest | `createFirstAddressStoresAsDefault` | 첫 배송지는 `isDefault=true` 강제, 기존 기본 해제 조회 없음(`existsByOwnerIdAndOwnerType=false`) |
+| ADDR-AC-02 | AddressServiceTest | `createNonDefaultWhenAlreadyHasAddressesKeepsExistingDefault` | 기존 보유 + `isDefault=false` → 저장 엔티티 `isDefault=false`, 기본 해제 미수행 |
+| ADDR-AC-03 | AddressServiceTest | `createDefaultWhenAlreadyHasDefaultClearsExistingDefault` | `isDefault=true` 생성 시 기존 기본 `clearDefault()`, 신규 기본 1개 |
+| ADDR-AC-04 | AddressControllerTest | `createWithBlankRecipientNameReturnsBadRequest`, `createWithBlankAddress1ReturnsBadRequest` | `@NotBlank` 위반 → 400 + advice 메시지, 서비스 위임 안 함 |
+| ADDR-AC-05 | AddressServiceTest | `setDefaultOnNonDefaultPromotesItAndClearsExistingDefault` | 대상 `markDefault`, 기존 기본 `clearDefault` |
+| ADDR-AC-06 | AddressServiceTest | `setDefaultOnAlreadyDefaultStaysDefaultIdempotently` | 이미 기본 대상에 멱등 — 결과 기본 1개 유지 |
+| ADDR-AC-07 | AddressServiceTest | `deleteDefaultPromotesMostRecentRemainingAddress` | 기본 삭제 후 `findPromotionCandidate` 후보 `markDefault` 승격 |
+| ADDR-AC-08 | AddressServiceTest | `deleteLastDefaultLeavesNoDefault` | 승격 후보 없음 → 기본 없음(어떤 것도 markDefault 안 됨) |
+| ADDR-AC-09 | AddressServiceTest | `deleteNonDefaultKeepsExistingDefault` | 비기본 삭제 시 승격 후보 조회 자체 미수행(`never`) |
+| ADDR-AC-10 | AddressServiceTest | `listReturnsDefaultFirstThenMostRecentOrder` | 기본 우선·최신순 순서 `containsExactly(5,9,8)`, `ownerType.name()` 위임 |
+| ADDR-AC-11 | AddressServiceTest | `accessOtherOwnersAddressReturnsNotFound` | 소유자 불일치(empty) → get/update/delete/setDefault 모두 404 |
+| ADDR-AC-12 | AddressServiceTest | `accessMissingAddressReturnsNotFound` | 미존재 → 404 `HttpStatus.NOT_FOUND` |
+| ADDR-AC-13 | AddressServiceTest | `addressIsolatedByOwnerTypeForSameOwnerId` | 동일 ownerId 라도 BUYER 범위 조회/단건은 SELLER 배송지 미노출(격리) |
+| ADDR-AC-14 | AddressServiceTest | `updateAppliesChangedFieldsAndRefreshesUpdatedAt`, `updateWithDefaultTransitionClearsExistingDefault` | 필드 반영 + `updatedAt` 갱신; 기본 전환 시 기존 기본 해제 |
+| ADDR-AC-15 | AddressControllerTest | `buyersPathDelegatesWithOwnerTypeBuyer`, `sellersPathDelegatesWithOwnerTypeSeller` | 동일 ownerId 라도 buyers→BUYER, sellers→SELLER 로 위임(반대 타입 호출 `never`) |
 
-- **발행 분기(BUYER만 `MemberAuthenticatedEvent` 발행, SELLER 미발행)는 auth 도메인 소유**다. `AuthService#publishGuestCartMerge`는 토큰이 `StringUtils.hasText`일 때만 발행하고, `signupSeller`/`login`의 SELLER 분기는 호출하지 않는다.
-- 이 발행 분기는 OAuth 콜백(`completeGoogleAuthorization`) 경로에서만 동작하며 단위 테스트로 직접 검증하려면 Google 토큰 교환·식별·세션 발급 전체를 목킹해야 해, 작업 지시대로 **CartMergeService 관점에서 "토큰 부재 시 병합 미수행(no-op)"** 으로 대체 검증했다.
-- 즉 SELLER 경로에서 토큰이 병합 리스너에 도달하지 않는다(미발행)는 점을, 병합 측이 null/blank 토큰을 안전하게 no-op 처리함으로써 보강한다. SELLER 발행-억제 자체의 직접 단위 테스트는 미작성(auth qa/integration 백로그).
+## 커버리지 요약
 
-## 기존 테스트 보정 (컴파일 유지 목적, 동작 무변경)
+- ADDR-AC-01 ~ ADDR-AC-15 **전 항목 커버**. 미커버 AC 없음.
+- 서비스 단위(생성/기본규칙/삭제승격/정렬/소유격리/수정/404): `AddressServiceTest` 14개 메서드.
+- 컨트롤러(검증 400 + 역할별 위임): `AddressControllerTest` 4개 메서드.
 
-구현이 production record 시그니처를 바꿔(기존 테스트 컴파일 깨짐) test-only 보정:
+## 시그니처 정합 메모
 
-| 파일 | 변경 |
-| --- | --- |
-| `cart/service/CartServiceTest` | `@Mock TokenGenerator` 추가(`@InjectMocks` 생성자 의존성), `guestCartWithId` 헬퍼 추가 |
-| `cart/controller/CartControllerTest` | `new CartResponse(...)` 에 `guestToken`(null) 인자 추가 — 7→8 args |
-| `auth/.../AuthServiceTest`, `auth/.../AuthControllerTest` | `BuyerSignupRequest`/`LoginRequest`/`GoogleAuthorizationContext` 생성에 신규 선택 필드 `guestCartToken`(null) 인자 추가 |
+- `AddressService` 시그니처는 모두 `(OwnerType ownerType, Long ownerId, ...)` 첫 인자 — 02 문서와 일치 확인.
+- 네이티브 쿼리 메서드(`findOwnedOrderedByDefaultAndRecent`, `findPromotionCandidate`)의 `ownerType` 인자는 `OwnerType.name()`(String). 테스트 스텁도 `"BUYER"` / `OwnerType.BUYER.name()` 문자열로 매칭함.
+- `delete`는 반환값 없음(`void`) — 컨트롤러는 `ApiResponse.deleteSuccess(null, "Address deleted")`(2-arg, data=null). 02 메모 반영해 서비스 테스트에서 반환값 단언 없이 상호작용/상태로 검증.
+- `Address` 엔티티는 setter 없음 → 픽스처는 `Address.create(...)` 정적 팩토리 + `ReflectionTestUtils.setField(.., "id", ..)` 로 PK 주입(CartServiceTest 패턴 재사용).
+- 컨트롤러 테스트는 `@WebMvcTest({BuyerAddressController, SellerAddressController})` + `@Import(AuthRestControllerAdvice)`; auth WebMvcTest 관례대로 `TokenStore`/`BuyerRepository`/`SellerRepository` MockitoBean 등록.
 
-## 미커버 AC / 백로그
+## 후속(qa-verifier)
 
-- CART-AC-01~14 (회원 동작): 기존 `CartServiceTest`로 유지. 동작/시그니처 무변경.
-- CART-AC-22 발행 측 직접 검증(SELLER 미발행 / BUYER 발행)은 미작성 — auth 도메인 통합/QA 영역.
-- 게스트 컨트롤러(`GuestCartController`, `/api/guest/carts`, `Guest-Token` 헤더) 슬라이스 테스트는 미작성. 컨트롤러는 서비스 위임만 하므로 서비스 단위 테스트로 동작을 커버했고, 컨트롤러 슬라이스는 백로그.
-
-## 발견한 구현 결함
-
-- 없음. 15개 cart 테스트 + 11개 회귀 테스트 모두 통과. CartMergeService 병합 분기(a/b/c)와 게스트 서비스 경로 모두 AC대로 동작 확인.
-
-## 주의 (qa-verifier 인계)
-
-- 작성 테스트는 모두 Mockito 단위 테스트(DB 불필요)다.
-- 전체 `./mvnw test -Dspring.jpa.hibernate.ddl-auto=validate ...`는 schema-doc-keeper의 DDL 반영(`buyer_id` nullable, `guest_token` 컬럼+인덱스, `cart_product.buyer_id` nullable) 전에는 `SchemaValidationTest`에서 실패할 수 있음(구현자 인계 사항).
+- 전체 게이트: `./mvnw test -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.jpa.properties.hibernate.hbm2ddl.auto=validate`, `cd front && npm run build`.
+- 테스트가 동작 결함을 드러내면 test-author 가 임의 수정하지 않고 backend-implementer/리더에 보고(프로세스 규칙).

@@ -1,75 +1,158 @@
-# 구현 계획 — 게스트 장바구니 + 회원 전환 시 자동 병합
+# 01 — 회원 배송지 관리 (Member Address) 구현 계획
 
-- 입력 설계: `_workspace/00_design.md`
-- spec: `docs/superpowers/specs/2026-06-03-cart-guest-merge-design.md`
-- AC: `docs/cart/PRD.md` (CART-AC-15 ~ CART-AC-22)
+- 날짜: 2026-06-12
+- 도메인: `auth` (`com.woobeee.artmarketplace.auth`)
+- 설계 출처: `_workspace/00_design.md` = `docs/superpowers/specs/2026-06-12-member-address-design.md`
+- AC 출처: `docs/auth/PRD.md` → `## 인수 기준 — 배송지 (Acceptance Criteria)` (`ADDR-AC-01 .. ADDR-AC-15`)
 
-## 변경 파일 목록 (도메인·파일 단위)
+## 0. 도메인 경계 / 원칙
 
-### cart 도메인
-- (수정) `cart/entity/Cart.java` — `buyerId` nullable화, `guestToken` 컬럼 추가, 게스트용 정적 팩토리(`createForGuest(token, expiresAt)`), re-own/만료 등 병합 보조 메서드(`assignToBuyer(buyerId)` 등).
-- (수정) `cart/entity/CartProduct.java` — `buyerId` nullable화, 게스트용 정적 팩토리(`createForGuest(cartId, productId)`), `assignToBuyerAndCart(buyerId, cartId)` 보조 메서드.
-- (신규) `cart/service/CartOwner.java` — sealed interface + `BuyerOwner(Long buyerId)` / `GuestOwner(String token)` record.
-- (수정) `cart/service/CartService.java` — 핵심 메서드를 `CartOwner` 기준으로 재작성. 회원/게스트 진입 메서드를 owner로 위임. 게스트 토큰 발급(`TokenGenerator`) 및 응답 매핑 포함.
-- (신규) `cart/service/CartMergeService.java` — 병합 로직(3분기). `MemberAuthenticatedEvent`의 동기 리스너 보유.
-- (신규) `cart/event/MemberAuthenticatedEvent.java` — `record MemberAuthenticatedEvent(Long buyerId, String guestToken)` (cart 도메인에 두어 auth가 cart를 import하지 않게 함; auth는 이 이벤트 타입만 의존).
-- (신규) `cart/controller/GuestCartController.java` — `/api/guest/carts` 4개 엔드포인트, `Guest-Token` 헤더 처리, `GuestOwner` 매핑.
-- (수정) `cart/api/response/CartResponse.java` — `String guestToken` 필드 추가(회원 응답 null).
-- (수정) `cart/repository/CartRepository.java` — 게스트 카트 조회 파생 메서드 추가(`findFirstByGuestTokenAndStatusOrderByCreatedAtDesc`).
+- 전부 `auth` 도메인 내부에서 완결한다. `product`/`cart`/`blog`로의 신규 의존을 만들지 않는다(주문에서 기본배송지를 가져다 쓰는 연결은 범위 외 — C 후속).
+- 정렬·소유자 필터가 들어가는 목록 조회는 **네이티브 SQL**로 작성한다(루프 내 단건 조회 금지, N+1 없이 한 번에). 단순 단건/존재 확인은 JPA 파생 메서드.
+- 엔티티 변경 = 스키마 변경. **나는 코드/스키마를 직접 구현하지 않는다.** 본 계획·AC만 산출하고, 엔티티/서비스/컨트롤러는 `backend-implementer`, `_ddl.sql`·문서·ADR은 `schema-doc-keeper`, 테스트는 `test-author`가 처리한다.
 
-> 참고: `MemberAuthenticatedEvent`를 cart 패키지에 두면 auth → cart 단방향(이벤트 타입 의존)이 자연스럽다. 공통 위치(`_common`)에 둘 수도 있으나, payload가 cart 병합 전용이므로 cart 소유로 한다. backend-implementer가 import 방향만 단방향 유지하면 됨.
+## 1. 스키마 변경 항목 (schema-doc-keeper 담당)
 
-### auth 도메인
-- (수정) `auth/api/request/BuyerSignupRequest.java` — 선택 필드 `String guestCartToken` 추가(검증 없음, nullable).
-- (수정) `auth/api/request/LoginRequest.java` — 선택 필드 `String guestCartToken` 추가.
-- (수정) `auth/service/dto/GoogleAuthorizationContext.java` — `String guestCartToken` 필드 추가(record 마지막 인자).
-- (수정) `auth/service/AuthService.java` — `signupBuyer`/`login` 진입에서 토큰을 context에 적재. `completeGoogleAuthorization`(또는 BUYER 분기 세션 발급 직후)에서 `ApplicationEventPublisher`로 `MemberAuthenticatedEvent` 발행. SELLER 분기는 미발행.
+기존 `Address`는 스캐폴딩 상태로 `member_id UUID`를 쓰나 실제 회원 PK는 `Long`이다. 소유자를 복합 키로 교정한다. **`schema-doc-keeper`가 `docs/_ddl.sql`과 ADR을 코드에 맞춘다.**
 
-### 테스트 (test-author 담당, 여기서는 대상만 명시)
-- (수정) `CartServiceTest` — CART-AC-15~18.
-- (신규) `CartMergeServiceTest` — CART-AC-19~22.
-- `SchemaValidationTest` — nullable + guest_token 통과(schema-doc-keeper 스키마 갱신 후).
-
-## 도메인 경계 영향
-
-- 새 의존은 **auth → cart 단방향**, **Spring `ApplicationEvent`로만** 연결.
-- auth는 cart의 service/repository/entity를 import하지 않는다. 오직 `MemberAuthenticatedEvent` 타입과 `ApplicationEventPublisher`만 사용.
-- 이벤트: `MemberAuthenticatedEvent{Long buyerId, String guestToken}`. cart의 `CartMergeService`가 리스너 보유.
-- 리스너는 **동기**로 콜백 트랜잭션 안에서 실행(`@TransactionalEventListener(phase = BEFORE_COMMIT)` 또는 동기 `@EventListener`)해 병합 원자성 보장. (backend-implementer가 둘 중 하나로 결정하되 같은 트랜잭션 보장 필수.)
-- cart → auth 기존 의존(`BuyerRepository` 사용)은 유지(역방향 신설 없음).
-- `guestCartToken`이 null/blank이면 발행하지 않거나 리스너에서 no-op.
-
-## 스키마 변경 항목 (schema-doc-keeper 인계용)
-
-| 테이블 | 컬럼 | JPA 매핑 | DDL | 문서 위치 |
-| --- | --- | --- | --- | --- |
-| `cart` | `buyer_id` | `@Column(nullable = true) Long buyerId` (기존 `nullable=false` 제거) | `ALTER TABLE cart ALTER COLUMN buyer_id DROP NOT NULL` | `docs/_ddl.sql` cart 정의, `docs/cart/adr/ADR-002-guestcart.md` |
-| `cart` | `guest_token` | `@Column(name = "guest_token", length = 100) String guestToken` (nullable) + 인덱스 | `ALTER TABLE cart ADD COLUMN guest_token VARCHAR(100)`; `CREATE INDEX idx_cart_guest_token ON cart (guest_token)` | `docs/_ddl.sql`, ADR-002 |
-| `cart_product` | `buyer_id` | `@Column(nullable = true) Long buyerId` | `ALTER TABLE cart_product ALTER COLUMN buyer_id DROP NOT NULL` | `docs/_ddl.sql`, ADR-002 |
-
-- 인덱스 정의는 엔티티 `@Table(indexes = @Index(name = "idx_cart_guest_token", columnList = "guest_token"))`로 두는 것을 권장(ddl-auto=validate에서 인덱스는 강제 검증 대상 아니나 DDL 스냅샷과 일관성 유지).
-- `guest_token` 길이는 `TokenGenerator` 출력 길이에 맞춰 결정(여유 있게 100). backend-implementer가 실제 토큰 길이 확인 후 schema-doc-keeper와 합의.
-- `cart_product`의 기존 유니크 제약 `uk_cart_product_cart_id_product_id`는 유지(병합 중복 처리 전제).
-- 신규 ADR: `docs/cart/adr/ADR-002-guestcart.md` (게스트 소유 모델 + 병합 정책 + auth↔cart 이벤트 결정).
-- `docs/ARCHITECTURE.md`에 cart↔auth 이벤트 흐름 추가.
-
-## 구현 순서 (의존 순서) + 각 단계 완료 판정 기준
-
-| 단계 | 작업 | 완료 판정 기준 |
+| 항목 | 변경 | 충족 AC |
 | --- | --- | --- |
-| 1 | `CartOwner` sealed interface + record 추가 | 컴파일 통과, 두 구현체 존재 |
-| 2 | `Cart`/`CartProduct` 엔티티 nullable화 + guestToken + 게스트 팩토리/병합 보조 메서드 | 컴파일 통과 |
-| 3 | 스키마 갱신(schema-doc-keeper): DDL + `_ddl.sql` + ADR-002 | `SchemaValidationTest`가 새 매핑으로 통과 |
-| 4 | `CartRepository`에 게스트 조회 메서드 추가 | 파생 메서드 컴파일 통과 |
-| 5 | `CartService`를 `CartOwner` 기준으로 재작성(회원 동작 무회귀 + 게스트 동작) | 기존 CART-AC-01~14 회귀 없음, CART-AC-15~18 테스트 통과 |
-| 6 | `CartResponse.guestToken` + `GuestCartController` | 게스트 엔드포인트 통합/단위 동작, 토큰 발급·반환 확인 |
-| 7 | `MemberAuthenticatedEvent` + `CartMergeService` 리스너 | CART-AC-19~21 `CartMergeServiceTest` 통과 |
-| 8 | auth 요청/Context/AuthService 이벤트 발행(BUYER 발행, SELLER 미발행) | CART-AC-22 통과, auth 기존 테스트 회귀 없음 |
-| 9 | 전체 검증 | `./mvnw test -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.jpa.properties.hibernate.hbm2ddl.auto=validate` 통과, `cd front && npm run build` 통과 |
+| 엔티티 `Address.memberId UUID` 제거 | → `ownerId Long`(`owner_id BIGINT NOT NULL`) + `ownerType OwnerType`(`owner_type VARCHAR(10) NOT NULL`) | ADDR-AC-11~13 |
+| 엔티티 `Address.updatedAt LocalDateTime` 추가 | `updated_at TIMESTAMP(6)` | ADDR-AC-14 |
+| `docs/_ddl.sql` `address` 테이블 | `member_id UUID` 행 제거 → `owner_id BIGINT NOT NULL`, `owner_type VARCHAR(10) NOT NULL`, `updated_at TIMESTAMP(6)` 추가 | — |
+| `docs/auth/adr/ADR-004-address.md` 신규 | 소유자 `(ownerId, ownerType)` 복합 모델 결정 기록 | — |
+| `SchemaValidationTest` | JPA 매핑 ↔ PostgreSQL 스키마 검증 통과(`ddl-auto=validate`) | — |
 
-## 신규 AC ID 목록
+> 검증 명령: `./mvnw test -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.jpa.properties.hibernate.hbm2ddl.auto=validate`
 
-- 게스트: CART-AC-15, CART-AC-16, CART-AC-17, CART-AC-18 → `CartServiceTest`
-- 병합: CART-AC-19, CART-AC-20, CART-AC-21, CART-AC-22 → `CartMergeServiceTest`
+## 2. 엔티티 (backend-implementer)
 
-> 주의: 원 설계는 "CART-AC-13부터"라 했으나 13·14는 기존 `cartId=0` 조회 AC에 이미 사용 중이다. 마지막 번호(14) 다음인 **15부터** 부여했다.
+### 2.1 `auth/entity/OwnerType.java` (신규 enum)
+
+```
+public enum OwnerType { BUYER, SELLER }
+```
+
+### 2.2 `auth/entity/Address.java` (수정)
+
+- 필드: `Long id`(IDENTITY), `String name`(별칭, nullable), `String recipientName`, `String phoneNumber`, `String zipcode`, `String address1`, `String address2`(nullable), `boolean isDefault`, `LocalDateTime createdAt`, `LocalDateTime updatedAt`, `Long ownerId`(NOT NULL), `@Enumerated(EnumType.STRING) OwnerType ownerType`(NOT NULL, length 10).
+- `memberId UUID` 제거.
+- Buyer/Seller 엔티티 패턴과 일관: `@Getter`, `@NoArgsConstructor(PROTECTED)`, `@Builder private` 생성자, 정적 팩토리 `create(...)`.
+- 도메인 행위 메서드(서비스가 트랜잭션 내 호출):
+  - `static Address create(OwnerType, Long ownerId, fields..., boolean isDefault)` → `createdAt/updatedAt=now()`.
+  - `void update(fields...)` → 필드 갱신 + `updatedAt=now()`. (ADDR-AC-14)
+  - `void markDefault()` / `void clearDefault()` → `isDefault` 토글 + `updatedAt=now()`. (ADDR-AC-03/05/06/07)
+
+## 3. Repository (backend-implementer)
+
+`auth/repository/AddressRepository.java` (`extends JpaRepository<Address, Long>`)
+
+| 메서드 | 종류 | 목적 | 충족 AC |
+| --- | --- | --- | --- |
+| `Optional<Address> findByIdAndOwnerIdAndOwnerType(Long id, Long ownerId, OwnerType ownerType)` | JPA 파생 | 소유자 일치 단건 조회. `empty` → 서비스가 404. | ADDR-AC-11/12/13 |
+| `boolean existsByOwnerIdAndOwnerType(Long ownerId, OwnerType ownerType)` | JPA 파생 | 첫 배송지 여부 판정(자동 기본). | ADDR-AC-01 |
+| `Optional<Address> findByOwnerIdAndOwnerTypeAndIsDefaultTrue(Long ownerId, OwnerType ownerType)` | JPA 파생 | 현재 기본배송지 1건 해제용. | ADDR-AC-03/05 |
+| 목록 조회 (네이티브 SQL) | `@Query(nativeQuery=true)` | 소유자 필터 + **기본 우선, 최신순** 정렬. `ORDER BY is_default DESC, COALESCE(updated_at, created_at) DESC, id DESC`. 바인딩 파라미터만 사용. | ADDR-AC-10 |
+| 승격 후보 조회 (네이티브 SQL) | `@Query(nativeQuery=true)` | 기본 삭제 시 "가장 최근" 1건. `WHERE owner_id=:ownerId AND owner_type=:ownerType AND id<>:excludedId ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1`. | ADDR-AC-07/08 |
+
+> 네이티브 SQL 메서드의 `ownerType`는 enum의 `name()`(문자열)로 바인딩한다(`owner_type`이 `VARCHAR`). 단일 소유자 범위 조회라 N+1 없음(루프 단건 조회 없이 한 쿼리).
+
+## 4. DTO (backend-implementer)
+
+요청은 `jakarta.validation` 필수 필드 검증(`@NotBlank`)으로 ADDR-AC-04를 컨트롤러 단에서 충족한다.
+
+### `auth/api/request/AddressCreateRequest.java`
+- `@NotBlank recipientName`, `@NotBlank phoneNumber`, `@NotBlank zipcode`, `@NotBlank address1`
+- `name`(선택), `address2`(선택), `boolean isDefault`(기본 false)
+
+### `auth/api/request/AddressUpdateRequest.java`
+- 생성과 동일 필드 + 검증. (`isDefault`는 수정 본문에 포함하되, 기본 전환은 PATCH 경로를 1차 출처로 둔다 — 구현은 update 시 `isDefault=true`면 ADDR-AC-03 규칙 동일 적용)
+
+### `auth/api/response/AddressResponse.java` (record)
+- `id, name, recipientName, phoneNumber, zipcode, address1, address2, isDefault, createdAt, updatedAt`
+- `static AddressResponse from(Address)`
+
+## 5. 예외 타입 (backend-implementer)
+
+- 소유자 불일치/미존재 → `org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Address not found")`. cart 도메인과 동일하게 상태를 던지는 방식으로 통일.
+- **`auth/exception/AuthRestControllerAdvice`에 `ResponseStatusException` 핸들러 추가 필요.** 현재 advice는 `MethodArgumentNotValidException`(400)만 처리한다. `CartRestControllerAdvice`의 `responseStatusExceptionHandler`(상태 그대로 매핑)와 동일 패턴을 복제해 404가 정상 응답되게 한다. (ADDR-AC-11/12 충족의 전제)
+- 필수 필드 누락(400)은 기존 `MethodArgumentNotValidException` 핸들러가 처리(ADDR-AC-04).
+
+## 6. AddressService (backend-implementer)
+
+`auth/service/AddressService.java` — `@Service @RequiredArgsConstructor`, 상태 변경 메서드는 `@Transactional`. 두 컨트롤러가 공유하는 단일 진입점. 모든 메서드 첫 인자는 `(OwnerType ownerType, Long ownerId, ...)`.
+
+| 시그니처 | 책임 | 충족 AC |
+| --- | --- | --- |
+| `List<AddressResponse> list(OwnerType ownerType, Long ownerId)` | 네이티브 정렬 쿼리로 기본 우선·최신순 목록 반환. | ADDR-AC-10, AC-13 |
+| `AddressResponse get(OwnerType ownerType, Long ownerId, Long addressId)` | `findByIdAndOwnerIdAndOwnerType`; 없으면 404. | ADDR-AC-11/12/13 |
+| `AddressResponse create(OwnerType, Long ownerId, AddressCreateRequest req)` | 회원에게 배송지가 없으면 `isDefault=true` 강제(첫 배송지 자동 기본). 있고 `req.isDefault=true`면 기존 기본 해제 후 신규 기본. 있고 false면 비기본 저장. | ADDR-AC-01/02/03 |
+| `AddressResponse update(OwnerType, Long ownerId, Long addressId, AddressUpdateRequest req)` | 소유 검증(404) 후 필드 갱신·`updatedAt` 갱신. `isDefault=true`로의 전환이면 기존 기본 해제. | ADDR-AC-11/12/14, (AC-03 재사용) |
+| `void delete(OwnerType, Long ownerId, Long addressId)` | 소유 검증(404). 삭제 대상이 기본이면 승격 후보(가장 최근 1건) 조회해 `markDefault`. 후보 없으면 기본 없음. 비기본이면 단순 삭제. | ADDR-AC-07/08/09/11/12 |
+| `AddressResponse setDefault(OwnerType, Long ownerId, Long addressId)` | 소유 검증(404). 기존 기본 해제 후 대상 `markDefault`. 이미 기본이어도 멱등하게 "정확히 1개" 보장. | ADDR-AC-05/06/11/12 |
+
+내부 헬퍼 `private void clearCurrentDefault(OwnerType, Long ownerId)` — `findByOwnerIdAndOwnerTypeAndIsDefaultTrue` 결과가 있으면 `clearDefault()`. 동일 트랜잭션 내 실행으로 회원당 기본 1개 불변식 유지(ADDR-AC-03/05/06).
+
+## 7. 컨트롤러 (backend-implementer)
+
+경로만 다른 두 얇은 래퍼. 둘 다 `AddressService`에 `ownerType` 고정값을 넣어 위임(ADDR-AC-15).
+
+### `auth/controller/BuyerAddressController.java`
+- `@RestController @RequestMapping("/api/buyers/{ownerId}/addresses") @RequiredArgsConstructor`
+- 호출 시 `OwnerType.BUYER` 전달.
+
+### `auth/controller/SellerAddressController.java`
+- `@RestController @RequestMapping("/api/sellers/{ownerId}/addresses")`
+- 호출 시 `OwnerType.SELLER` 전달.
+
+| 메서드 | 매핑 | 서비스 위임 | 응답 |
+| --- | --- | --- | --- |
+| 목록 | `GET /` | `list` | `ApiResponse.success(List<AddressResponse>, "...")` |
+| 단건 | `GET /{addressId}` | `get` | `ApiResponse.success(...)` |
+| 생성 | `POST /` (`@ResponseStatus(CREATED)`, `@Valid`) | `create` | `ApiResponse.createSuccess(...)` |
+| 수정 | `PUT /{addressId}` (`@Valid`) | `update` | `ApiResponse.success(...)` |
+| 삭제 | `DELETE /{addressId}` | `delete` | `ApiResponse.deleteSuccess("...")` |
+| 기본지정 | `PATCH /{addressId}/default` | `setDefault` | `ApiResponse.success(...)` |
+
+`auth/api/ApiResponse` 재사용(이미 success/createSuccess/deleteSuccess/fail 제공).
+
+## 8. 구현 순서 · 완료 판정
+
+| 단계 | 작업 | 담당 | 완료 판정 기준 | 충족 AC |
+| --- | --- | --- | --- | --- |
+| S1 | `OwnerType` enum + `Address` 엔티티 교정(`ownerId`/`ownerType`/`updatedAt`, `memberId` 제거) + 도메인 메서드 | backend-implementer | 컴파일 통과, 엔티티 빌더/팩토리 존재 | 기반(11~14) |
+| S2 | `docs/_ddl.sql` `address` 갱신 + `ADR-004-address.md` 작성 | schema-doc-keeper | `SchemaValidationTest` 통과(`ddl-auto=validate`) | — |
+| S3 | `AddressRepository`(파생 + 네이티브 정렬/승격 쿼리) | backend-implementer | 컴파일 통과, 네이티브 쿼리 바인딩 파라미터만 사용 | 01,03,05,07,08,10,11,12 |
+| S4 | DTO 3종(Create/Update 요청 `@NotBlank`, Response) | backend-implementer | 컴파일 통과 | 04 |
+| S5 | `AuthRestControllerAdvice`에 `ResponseStatusException` 핸들러 추가 | backend-implementer | 404가 상태대로 반환됨(cart advice와 동일) | 11,12 |
+| S6 | `AddressService` 6개 공개 메서드 + `clearCurrentDefault` 헬퍼 | backend-implementer | 컴파일 통과, 모든 상태변경 `@Transactional` | 01~03,05~14 |
+| S7 | `BuyerAddressController`/`SellerAddressController` | backend-implementer | 6개 엔드포인트 매핑, 각 `ownerType` 고정 위임 | 04,15 |
+| S8 | `AddressServiceTest` + `AddressControllerTest`(AC ID 주석 참조) | test-author | 모든 ADDR-AC 테스트 작성·통과 | 01~15 |
+| S9 | 전체 검증 게이트(`./mvnw test ...validate`, `cd front && npm run build`) | qa-verifier | 빌드·테스트·스키마 정합성 통과, API↔문서 교차 일치 | — |
+
+> 의존 순서: S1 → S2(병행 가능, S1 결과 필요) → S3,S4,S5 → S6 → S7 → S8 → S9. S2는 S1의 엔티티 형태가 확정된 뒤 진행해야 `SchemaValidationTest`가 의미 있다.
+
+## 9. 범위 외 (확인)
+
+- 주문/결제(C)에서 기본배송지 소비, 행안부 도로명주소 백엔드 프록시 — 본 계획에 포함하지 않음(YAGNI).
+- 프론트(`/mypage/addresses`, juso.go.kr 팝업)는 별도 프론트 작업 트랙. 본 계획은 백엔드 + AC + 스키마/문서 동기화 범위.
+
+## 10. AC ↔ 산출물 추적 요약
+
+| AC | 1차 충족 위치 |
+| --- | --- |
+| ADDR-AC-01 | `AddressService.create`(첫 배송지 자동 기본) |
+| ADDR-AC-02 | `AddressService.create`(비기본 저장) |
+| ADDR-AC-03 | `AddressService.create`/`clearCurrentDefault` |
+| ADDR-AC-04 | DTO `@NotBlank` + `MethodArgumentNotValidException` advice |
+| ADDR-AC-05 | `AddressService.setDefault` |
+| ADDR-AC-06 | `AddressService.setDefault`(멱등) |
+| ADDR-AC-07 | `AddressService.delete` + 승격 네이티브 쿼리 |
+| ADDR-AC-08 | `AddressService.delete`(승격 후보 없음) |
+| ADDR-AC-09 | `AddressService.delete`(비기본 삭제) |
+| ADDR-AC-10 | `AddressRepository` 네이티브 정렬 쿼리(`list`) |
+| ADDR-AC-11 | `findByIdAndOwnerIdAndOwnerType` empty → 404 |
+| ADDR-AC-12 | 동일(미존재 → 404) |
+| ADDR-AC-13 | `ownerType` 필터(소유자 격리) |
+| ADDR-AC-14 | `Address.update`/`updatedAt` |
+| ADDR-AC-15 | Buyer/Seller 컨트롤러의 `ownerType` 고정 위임 |

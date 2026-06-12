@@ -44,6 +44,13 @@
 - 개별 상품 삭제(`DELETE .../products/{productId}`)와 전체 비우기(`DELETE .../carts/{cartId}`, 확인 다이얼로그)를 제공한다.
 - 담기 충돌(409, 다른 장바구니 예약 중)·담을 수 없는 상태(400)·미존재(404)는 `apiRequest`의 안내(alert)로 처리한다. 상세 규칙은 [`../cart/PRD.md`](../cart/PRD.md).
 
+### 마이페이지 — 배송지 관리 (`/mypage/addresses`)
+- 로그인 회원(구매자/판매자 모두)이 자신의 배송지를 목록 조회·추가·수정·삭제하고 기본배송지를 지정한다.
+- `useAuth()`의 `memberId`+`role`(`isSeller`)로 역할별 경로(`/api/buyers/{ownerId}/addresses` 또는 `/api/sellers/{ownerId}/addresses`)를 분기해 호출한다.
+- 목록은 기본배송지를 맨 앞(기본 배지)에 두고 최신순으로 보여준다. 삭제는 확인 다이얼로그로 처리한다.
+- 필수 입력: 수령인·연락처·우편번호·도로명주소. 선택: 별칭·상세주소. 우편번호/도로명주소는 행정안전부 도로명주소 JS 팝업(juso.go.kr)으로 자동 채우고 상세주소만 직접 입력한다(승인키 `NEXT_PUBLIC_JUSO_CONFIRM_KEY`).
+- 백엔드 계약은 [`../auth/PRD.md`](../auth/PRD.md)의 배송지 엔드포인트·기본배송지 규칙을 따른다.
+
 ### 블로그
 - `/blog` 목록, `/blog/[postId]` 상세를 제공한다.
 - 요청에 언어 정보(`ko-KR`/`en-US`)를 포함해 다국어 콘텐츠를 표시한다([`../blog/adr/ADR-002-i18n.md`](../blog/adr/ADR-002-i18n.md)).
@@ -56,7 +63,7 @@
 
 ## 범위와 제약
 
-- 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 블로그 목록/상세, Google callback, (작업 중) chat.
+- 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 마이페이지 배송지 관리, 블로그 목록/상세, Google callback, (작업 중) chat.
 - 다크/라이트 모드 전환(`next-themes`)을 제공한다.
 - `API_BASE_URL`은 `NEXT_PUBLIC_API_BASE_URL`이 없으면 `http://localhost:8000`.
 - 빌드 검증은 `cd front && npm run build`. `next/font`의 Google Fonts 조회로 네트워크 차단 시 빌드가 실패할 수 있다.

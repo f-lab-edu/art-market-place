@@ -20,9 +20,10 @@ art-market-place
 
 회원가입, 로그인, Google OAuth callback, 토큰 발급/재발급을 담당한다.
 
-- Controller: `AuthController`, `TokenGenerateController`
-- Service: `AuthService`, `TokenService`, Google OAuth 관련 client/store
-- Entity: `Buyer`, `Seller`, `Address`, `MemberType`
+- Controller: `AuthController`, `TokenGenerateController`, `BuyerAddressController`, `SellerAddressController`
+- Service: `AuthService`, `TokenService`, `AddressService`, Google OAuth 관련 client/store
+- Repository: `BuyerRepository`, `SellerRepository`, `AddressRepository`
+- Entity: `Buyer`, `Seller`, `Address`, `MemberType`, `OwnerType`
 - Token: `TokenGenerator`, `TokenStore`, Redis 기반 구현
 
 ### `product`
@@ -89,6 +90,14 @@ art-market-place
 3. Google callback에서 code/state를 검증한다.
 4. 서버가 회원 정보를 확인하고 access/refresh token을 발급한다.
 5. refresh token은 device, IP 정보와 함께 저장소에서 검증한다.
+
+### 회원 배송지 흐름 (auth 도메인)
+
+1. 모든 회원(buyer/seller)이 역할별 경로 `/api/{buyers|sellers}/{ownerId}/addresses`로 배송지를 CRUD하고 기본배송지를 지정한다.
+2. `BuyerAddressController`/`SellerAddressController`는 경로(`ownerType`)만 다른 얇은 래퍼로, 공통 `AddressService`에 `ownerType=BUYER`/`SELLER`를 고정 위임한다. 소유자는 `(ownerId Long, ownerType BUYER|SELLER)` 복합으로 식별한다.
+3. 목록 조회는 소유자 필터 + 기본배송지 우선·최신순 정렬을 단일 네이티브 SQL로 처리한다(루프 단건 조회 없이 N+1 없음). 소유자 일치 단건/존재 확인은 JPA 파생 메서드를 쓴다.
+4. 기본배송지 불변식은 동일 트랜잭션에서 유지한다: 첫 배송지는 자동 기본, 새 기본 지정 시 기존 기본 해제(회원당 정확히 1개), 기본 삭제 시 남은 것 중 가장 최근 것을 기본으로 승격한다.
+5. 다른 회원 소유 또는 미존재 `addressId` 접근은 `ResponseStatusException(404)`로 거절하고 `AuthRestControllerAdvice`가 일관된 응답으로 매핑한다. 도메인 경계: auth 내부에서 완결하며 product/cart/blog로의 신규 의존은 없다(주문에서 기본배송지 소비는 범위 외).
 
 ### 상품 이미지 흐름
 

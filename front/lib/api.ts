@@ -1,6 +1,9 @@
 "use client"
 
 import {
+    Address,
+    AddressCreateRequest,
+    AddressUpdateRequest,
     ApiResponse,
     CartResponse,
     GetCommentResponse,
@@ -572,6 +575,106 @@ export const cartAPI = {
         const apiResponse: ApiResponse<CartResponse> = await response.json()
         if (!isApiSuccessful(apiResponse)) {
             throw new Error(apiResponse.header.message || "장바구니를 비우지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+}
+
+// 회원 배송지 API
+// role(BUYER/SELLER)에 따라 base 경로가 달라진다:
+//   BUYER  -> /api/buyers/{ownerId}/addresses
+//   SELLER -> /api/sellers/{ownerId}/addresses
+export type AddressOwnerRole = "BUYER" | "SELLER"
+
+const addressBasePath = (role: AddressOwnerRole, ownerId: number): string => {
+    const segment = role === "SELLER" ? "sellers" : "buyers"
+    return `/api/${segment}/${ownerId}/addresses`
+}
+
+export const addressAPI = {
+    list: async (role: AddressOwnerRole, ownerId: number): Promise<Address[]> => {
+        const response = await apiRequest(addressBasePath(role, ownerId), {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<Address[]> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "배송지를 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    get: async (role: AddressOwnerRole, ownerId: number, addressId: number): Promise<Address> => {
+        const response = await apiRequest(`${addressBasePath(role, ownerId)}/${addressId}`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<Address> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "배송지를 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    create: async (
+        role: AddressOwnerRole,
+        ownerId: number,
+        request: AddressCreateRequest
+    ): Promise<Address> => {
+        const response = await apiRequest(addressBasePath(role, ownerId), {
+            method: "POST",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<Address> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "배송지를 등록하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    update: async (
+        role: AddressOwnerRole,
+        ownerId: number,
+        addressId: number,
+        request: AddressUpdateRequest
+    ): Promise<Address> => {
+        const response = await apiRequest(`${addressBasePath(role, ownerId)}/${addressId}`, {
+            method: "PUT",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<Address> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "배송지를 수정하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    remove: async (role: AddressOwnerRole, ownerId: number, addressId: number): Promise<void> => {
+        const response = await apiRequest(`${addressBasePath(role, ownerId)}/${addressId}`, {
+            method: "DELETE",
+        })
+
+        const apiResponse: ApiResponse<unknown> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "배송지를 삭제하지 못했습니다.")
+        }
+    },
+
+    setDefault: async (role: AddressOwnerRole, ownerId: number, addressId: number): Promise<Address> => {
+        const response = await apiRequest(`${addressBasePath(role, ownerId)}/${addressId}/default`, {
+            method: "PATCH",
+        })
+
+        const apiResponse: ApiResponse<Address> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "기본 배송지를 지정하지 못했습니다.")
         }
 
         return apiResponse.data
