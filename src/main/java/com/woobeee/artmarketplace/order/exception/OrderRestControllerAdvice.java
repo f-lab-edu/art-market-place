@@ -30,6 +30,13 @@ public class OrderRestControllerAdvice {
         return ApiResponse.fail(HttpStatus.BAD_REQUEST, message);
     }
 
+    @ExceptionHandler(TossPaymentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<LocalDateTime> tossPaymentExceptionHandler(TossPaymentException ex) {
+        log.error("Toss payment failure (code={}): {}", ex.getTossCode(), ex.getMessage(), ex);
+        return ApiResponse.fail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiResponse<LocalDateTime>> responseStatusExceptionHandler(ResponseStatusException ex) {
         log.error(ex.getMessage(), ex);

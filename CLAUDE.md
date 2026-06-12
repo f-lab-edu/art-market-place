@@ -112,6 +112,8 @@ cd front && npm run dev           # 프론트 (Next.js)
 
 - `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`
+- `TOSS_SECRET_KEY`(토스 결제 시크릿 키; 미설정 시 공개 테스트 키 기본값), `TOSS_BASE_URL`(기본 `https://api.tosspayments.com`)
+- 프론트: `NEXT_PUBLIC_TOSS_CLIENT_KEY`(토스 결제위젯 클라이언트 키; 공개 테스트 키)
 
 ## 안전 수칙
 

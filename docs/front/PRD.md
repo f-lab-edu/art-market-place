@@ -51,11 +51,15 @@
 - 필수 입력: 수령인·연락처·우편번호·도로명주소. 선택: 별칭·상세주소. 우편번호/도로명주소는 행정안전부 도로명주소 JS 팝업(juso.go.kr)으로 자동 채우고 상세주소만 직접 입력한다(승인키 `NEXT_PUBLIC_JUSO_CONFIRM_KEY`).
 - 백엔드 계약은 [`../auth/PRD.md`](../auth/PRD.md)의 배송지 엔드포인트·기본배송지 규칙을 따른다.
 
-### 체크아웃 / 주문 (`/checkout`, C-1)
+### 체크아웃 / 주문 (`/checkout`, C-2 토스 결제위젯)
 - 진입: 카트 "주문하기"(`/checkout`, 활성 카트 항목 전체) 또는 상품 상세 "바로 구매하기"(`/checkout?productId={id}`, 단일 상품).
 - 주문 항목(이름·가격·이미지)·금액을 표시하고, 저장된 본인 배송지(`GET /api/buyers/{buyerId}/addresses`)를 선택한다(기본배송지 기본 선택).
-- "결제하기"는 C-1에서 주문 생성(`POST /api/buyers/{buyerId}/orders` 또는 `/direct`, body `addressId`[+`productId`]) → 내부 결제 승인(`POST .../orders/{orderId}/payments/confirm`, `paymentKey`+`amount`)까지 호출해 `PAID`로 만든 뒤 결과로 이동한다. 토스 결제위젯 실연동·`successUrl`/`failUrl`은 C-2.
-- 오류 처리: 비가용 상품(400)·동일 상품 점유(409)·배송지 미존재(404)·금액 불일치(400)는 `apiRequest` 안내로 처리한다. 백엔드 계약은 [`../order/PRD.md`](../order/PRD.md).
+- 결제 흐름(토스 결제위젯, C-2):
+  1. **주문 생성**: "결제하기"가 먼저 주문을 생성한다(`POST /api/buyers/{buyerId}/orders` 또는 `/direct`, body `addressId`[+`productId`]). 응답의 `orderId`·`tossOrderId`·`totalAmount`를 보관한다.
+  2. **위젯 결제 요청**: 토스 결제위젯(`NEXT_PUBLIC_TOSS_CLIENT_KEY`)을 렌더링하고 `requestPayment`를 호출한다. `orderId`는 주문의 `tossOrderId`, `amount`는 서버 계산 `totalAmount`, `successUrl`/`failUrl`을 전달한다.
+  3. **successUrl confirm**: 결제 인증 성공 시 토스가 `successUrl`로 `paymentKey`/`orderId`/`amount`를 돌려준다. 콜백 화면이 결제 승인(`POST .../orders/{orderId}/payments/confirm`, body `paymentKey`+`amount`)을 호출해 `PAID`로 확정하고 완료(주문 내역) 화면으로 이동한다.
+  4. **failUrl**: 결제 인증 실패/취소 시 토스가 `failUrl`로 에러 코드·메시지를 돌려준다. 생성된 주문은 `PENDING`으로 남아 20분 후 만료되거나 사용자가 취소할 수 있다.
+- 오류 처리: 비가용 상품(400)·동일 상품 점유(409)·배송지 미존재(404)·금액 불일치(400)·결제 만료(410)·토스 결제 실패(400)는 `apiRequest` 안내로 처리한다. 백엔드 계약은 [`../order/PRD.md`](../order/PRD.md)와 [`../order/adr/ADR-004-toss.md`](../order/adr/ADR-004-toss.md).
 
 ### 마이페이지 — 주문 내역 (`/mypage/orders`, C-1)
 - 로그인 구매자가 자신의 주문을 최신순으로 조회한다(`GET /api/buyers/{buyerId}/orders`, 항목 포함). 상세는 `GET .../orders/{orderId}`.
@@ -77,6 +81,7 @@
 - 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 체크아웃/주문(`/checkout`), 마이페이지 배송지 관리·주문 내역(`/mypage/orders`), 블로그 목록/상세, Google callback, (작업 중) chat.
 - 다크/라이트 모드 전환(`next-themes`)을 제공한다.
 - `API_BASE_URL`은 `NEXT_PUBLIC_API_BASE_URL`이 없으면 `http://localhost:8000`.
+- 토스 결제위젯은 `NEXT_PUBLIC_TOSS_CLIENT_KEY`(공개 테스트 클라이언트 키)를 사용한다.
 - 빌드 검증은 `cd front && npm run build`. `next/font`의 Google Fonts 조회로 네트워크 차단 시 빌드가 실패할 수 있다.
 
 ## 비기능 요구사항

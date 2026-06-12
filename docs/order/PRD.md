@@ -5,13 +5,22 @@
 - 베이스 경로: `/api/buyers/{buyerId}/orders`
 - 코드: `com.woobeee.artmarketplace.order`
 - 전역 맥락: [`../_global/PRD.md`](../_global/PRD.md)
-- 설계: [`../superpowers/specs/2026-06-12-order-c1-design.md`](../superpowers/specs/2026-06-12-order-c1-design.md)
+- 설계(C-1): [`../superpowers/specs/2026-06-12-order-c1-design.md`](../superpowers/specs/2026-06-12-order-c1-design.md)
+- 설계(C-2 토스 연동): [`../superpowers/specs/2026-06-12-order-c2-toss-design.md`](../superpowers/specs/2026-06-12-order-c2-toss-design.md)
 
-## 범위 (C-1)
+## 범위
+
+### C-1 (완료)
 
 - 주문 도메인 신규 + 상품 예약 락의 cart → order 이전(마이그레이션).
-- 결제는 **내부 상태 전이까지**(금액 검증·멱등·예약 만료 검증 후 `PENDING→PAID`). 토스 결제 실연동(`/v1/payments/confirm` 호출, 환불 API, 위젯)은 **C-2 별도 spec**으로 본 PRD 범위 밖이다.
-- 취소는 상태 전이 + 예약/판매 해제까지. 토스 환불 API 실호출은 C-2.
+- 결제는 내부 상태 전이까지(금액 검증·멱등·예약 만료 검증 후 `PENDING→PAID`).
+- 취소는 상태 전이 + 예약/판매 해제까지.
+
+### C-2 (토스 결제 실연동)
+
+- 결제 승인을 토스 confirm API(`POST /v1/payments/confirm`) 실호출로 교체. **토스 confirm 성공 시에만** `PENDING→PAID` 전이. 금액 3자(요청·주문·토스응답) 일치 검증.
+- `PAID` 취소 시 토스 cancel API(`POST /v1/payments/{paymentKey}/cancel`) 실호출 → 성공 시 `REFUNDED` + 상품 복구.
+- 인증: Authorization `Basic Base64(secretKey + ":")`. 웹훅 미사용(동기 confirm).
 
 ## 목표
 
@@ -56,7 +65,7 @@
 | --- | --- | --- |
 | 장바구니 주문 생성 | `POST /api/buyers/{buyerId}/orders` | `addressId` |
 | 바로 주문 생성 | `POST /api/buyers/{buyerId}/orders/direct` | `productId`, `addressId` |
-| 결제 승인(내부 전이) | `POST /api/buyers/{buyerId}/orders/{orderId}/payments/confirm` | `paymentKey`, `amount` |
+| 결제 승인(토스 confirm) | `POST /api/buyers/{buyerId}/orders/{orderId}/payments/confirm` | `paymentKey`, `amount` (토스 `orderId`는 주문의 `tossOrderId` 사용) |
 | 주문 목록 조회 | `GET /api/buyers/{buyerId}/orders` | — (최신순, 항목 포함) |
 | 주문 상세 조회 | `GET /api/buyers/{buyerId}/orders/{orderId}` | — |
 | 주문 취소 | `POST /api/buyers/{buyerId}/orders/{orderId}/cancel` | — |
@@ -78,17 +87,18 @@
 - 배송지는 본인 소유(`ownerType=BUYER`, `ownerId=buyerId`)를 조회해 스냅샷 복사. 본인 소유가 아니거나 없으면 `404`.
 - 상품을 `RESERVED`로 전이(`ACTIVE→RESERVED`), `tossOrderId` 발급(고유 문자열), `totalAmount`는 항목 상품가 합으로 **서버 계산**, `reservationExpiresAt = now + 20분`, `OrderItem`에 상품 스냅샷(`productName`, `price`) 기록. 초기 상태 `PENDING`.
 
-### 결제 승인 (C-1 내부 전이)
+### 결제 승인 (C-2 토스 confirm 연동)
 
-- `PENDING` 주문에만 적용. 요청 `amount`가 `totalAmount`와 다르면 `400`(금액 불일치).
-- 예약 만료(`now > reservationExpiresAt`)면 먼저 lazy 만료 처리되어 `410 Gone`(만료된 주문 결제 불가)를 반환한다.
-- 검증 통과 시 `PENDING→PAID`, `tossPaymentKey` 저장, 상품 `RESERVED→SOLD_OUT`, `paidAt=now`.
-- 이미 `PAID`면 **멱등** 처리: 동일 응답을 반환하고 부수효과(중복 전이)를 일으키지 않는다.
+- `PENDING` 주문에만 적용. 예약 만료(`now > reservationExpiresAt`)면 먼저 lazy 만료 처리되어 `410 Gone`(만료된 주문 결제 불가)를 반환한다.
+- **금액 3자 일치 검증**: 요청 `amount` ↔ 주문 `totalAmount` ↔ 토스 응답 `amount`가 모두 일치해야 한다. 요청 `amount`가 `totalAmount`와 다르면 토스 호출 전에 `400`(금액 불일치). 토스 호출 후 응답 `amount`가 `totalAmount`와 다르면 `400`(토스 응답 금액 불일치)로 거부하고 전이하지 않는다.
+- **토스 confirm 호출**: 금액 사전 검증 통과 시 `POST /v1/payments/confirm`을 `{ paymentKey, orderId: tossOrderId, amount: totalAmount }`로 호출한다(Authorization: Basic `Base64(secretKey + ":")`). **토스 confirm이 성공(status `DONE`)한 경우에만** `PENDING→PAID` 전이, `tossPaymentKey` 저장, 상품 `RESERVED→SOLD_OUT`, `paidAt=now`.
+- **토스 confirm 실패 시 미전이**: 토스가 실패 응답(에러코드/4xx 등)을 반환하면 주문은 `PENDING`을 유지하고 상품 예약도 그대로 둔다(만료까지 유효). 토스 에러는 도메인 예외로 매핑해 `400`(결제 실패)으로 반환한다.
+- 이미 `PAID`면 **멱등** 처리: 토스를 **재호출하지 않고** 동일 응답을 반환하며 부수효과(중복 전이)를 일으키지 않는다.
 
 ### 취소
 
-- `PENDING` 주문 취소: `CANCELED`로 전이하고 상품 예약을 `ACTIVE`로 해제한다.
-- `PAID` 주문 취소: `REFUNDED`로 전이하고 상품을 `SOLD_OUT→ACTIVE`로 복구한다(C-1은 상태 전이만, 토스 환불 호출은 C-2).
+- `PENDING` 주문 취소: 토스 호출 없이 `CANCELED`로 전이하고 상품 예약을 `ACTIVE`로 해제한다(아직 결제되지 않았으므로 환불 대상 아님).
+- `PAID` 주문 취소: `tossPaymentKey`로 토스 cancel(`POST /v1/payments/{paymentKey}/cancel`, `{ cancelReason }`)을 호출하고 **성공한 경우에만** `REFUNDED`로 전이하고 상품을 `SOLD_OUT→ACTIVE`로 복구한다. 토스 cancel 실패 시 전이/상품 복구 없이 도메인 예외로 매핑해 거부한다.
 - 이미 종결 상태(`CANCELED`/`REFUNDED`/`EXPIRED`)면 취소 불가(`409`).
 
 ## 도메인 경계
@@ -99,6 +109,7 @@
 - cart: 활성 카트 항목 읽기/비우기는 **`CartService`의 공개 메서드**를 통해 호출한다(`CartProduct` 직접 접근 금지).
 - auth: 배송지는 **`AddressService.get(BUYER, buyerId, addressId)`**(`AddressResponse` 스냅샷 DTO)로 조회한다. `Address` 엔티티 직접 접근 금지.
 - 상품 전이 결합도가 문제가 되면 `ApplicationEvent`로 단방향 분리한다(설계 §1 옵션).
+- 토스(외부 PG): `order` 도메인 내부의 **`TossPaymentClient`**(Spring `RestClient`)로만 호출한다. 토스 응답/에러는 클라이언트에서 도메인 예외로 매핑해 `OrderService`로 전달하며, 토스 SDK/응답 타입이 다른 도메인으로 새지 않게 한다(도메인 경계 단방향 유지).
 
 ## 인수 기준 (Acceptance Criteria)
 
@@ -119,9 +130,9 @@
 | ORDER-AC-11 | 본인 소유가 아니거나 존재하지 않는 `addressId`로 주문을 생성하면 `404`를 반환한다 | `OrderServiceTest` |
 | ORDER-AC-12 | 주문 생성 시 각 `OrderItem`에 상품 스냅샷(`productName`/`price`)을 기록하고 `quantity=1`로 저장한다 | `OrderServiceTest` |
 | ORDER-AC-13 | 주문 생성 시 고유 `tossOrderId`를 발급한다 | `OrderServiceTest` |
-| ORDER-AC-14 | `PENDING` 주문에 요청 `amount`가 `totalAmount`와 일치하는 결제 승인을 하면 `PENDING→PAID`로 전이하고 상품을 `RESERVED→SOLD_OUT`, `paymentKey` 저장, `paidAt`을 기록한다 | `OrderServiceTest` |
-| ORDER-AC-15 | 결제 승인 시 요청 `amount`가 `totalAmount`와 다르면 `400`을 반환하고 상태를 바꾸지 않는다 | `OrderServiceTest` |
-| ORDER-AC-16 | 예약이 만료된(`now > reservationExpiresAt`) `PENDING` 주문에 결제 승인을 하면 주문을 `EXPIRED`로 전이하고 `410 Gone`을 반환한다(상품은 `ACTIVE`로 해제) | `OrderServiceTest` |
+| ORDER-AC-14 | `PENDING` 주문에 요청 `amount`가 `totalAmount`와 일치하는 결제 승인을 하고 토스 confirm이 성공하면 `PENDING→PAID`로 전이하고 상품을 `RESERVED→SOLD_OUT`, `paymentKey` 저장, `paidAt`을 기록한다 | `OrderServiceTest` |
+| ORDER-AC-15 | 결제 승인 시 요청 `amount`가 `totalAmount`와 다르면 토스를 호출하지 않고 `400`을 반환하고 상태를 바꾸지 않는다 | `OrderServiceTest` |
+| ORDER-AC-16 | 예약이 만료된(`now > reservationExpiresAt`) `PENDING` 주문에 결제 승인을 하면 토스 호출 전에 주문을 `EXPIRED`로 전이하고 `410 Gone`을 반환한다(상품은 `ACTIVE`로 해제) | `OrderServiceTest` |
 | ORDER-AC-17 | 이미 `PAID`인 주문에 동일한 결제 승인을 다시 하면 멱등하게 동일 결과를 반환하고 중복 전이/부수효과를 일으키지 않는다 | `OrderServiceTest` |
 | ORDER-AC-18 | 주문 목록 조회는 해당 buyer의 주문을 최신순으로, 각 주문의 항목을 포함해 반환한다(N+1 없이) | `OrderServiceTest` |
 | ORDER-AC-19 | 주문 상세 조회는 해당 주문과 항목, 배송지 스냅샷, 금액, 상태를 반환한다 | `OrderServiceTest` |
@@ -130,6 +141,12 @@
 | ORDER-AC-22 | `PAID` 주문을 취소하면 `REFUNDED`로 전이하고 상품을 `SOLD_OUT→ACTIVE`로 복구한다 | `OrderServiceTest` |
 | ORDER-AC-23 | 이미 종결 상태(`CANCELED`/`REFUNDED`/`EXPIRED`)인 주문을 취소하면 `409`를 반환한다 | `OrderServiceTest` |
 | ORDER-AC-24 | `PENDING`이며 `now > reservationExpiresAt`인 주문에 접근(목록/상세/취소/결제)하면 lazy로 `EXPIRED` 전이하고 상품 예약을 `ACTIVE`로 해제한다 | `OrderServiceTest` |
+| ORDER-AC-25 | `PENDING` 주문 결제 승인 시 토스 confirm(`POST /v1/payments/confirm`, `{paymentKey, orderId=tossOrderId, amount=totalAmount}`)이 성공(status `DONE`)한 경우에만 `PENDING→PAID`로 전이하고 상품을 `RESERVED→SOLD_OUT`으로 만든다 | `OrderServiceTest` |
+| ORDER-AC-26 | 토스 confirm이 실패(에러 응답)하면 주문을 `PENDING`으로 유지하고 상품 전이도 하지 않으며(예약은 만료까지 유효) `400`(결제 실패)을 반환한다 | `OrderServiceTest` |
+| ORDER-AC-27 | 결제 승인 시 토스 confirm 응답 `amount`가 주문 `totalAmount`와 다르면(요청 `amount`↔`totalAmount`↔토스 응답 `amount` 3자 불일치) `400`으로 거부하고 `PENDING`을 유지한다 | `OrderServiceTest` |
+| ORDER-AC-28 | `PAID` 주문 취소 시 `tossPaymentKey`로 토스 cancel(`POST /v1/payments/{paymentKey}/cancel`)을 호출하고 성공한 경우에만 `REFUNDED`로 전이하며 상품을 `SOLD_OUT→ACTIVE`로 복구한다 | `OrderServiceTest` |
+| ORDER-AC-29 | `PAID` 주문 취소 시 토스 cancel이 실패하면 상태/상품을 바꾸지 않고 `400`(환불 실패)으로 거부한다 | `OrderServiceTest` |
+| ORDER-AC-30 | 이미 `PAID`인 주문에 결제 승인을 다시 하면 토스 confirm을 재호출하지 않고 멱등하게 동일 결과를 반환한다(ORDER-AC-17 멱등 규칙이 토스 무호출까지 포함) | `OrderServiceTest` |
 
 ## 비기능 요구사항
 

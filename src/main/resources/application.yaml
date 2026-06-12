@@ -16,6 +16,13 @@ oauth:
     connect-timeout-seconds: 5
     read-timeout-seconds: 10
 
+payments:
+  toss:
+    secret-key: ${TOSS_SECRET_KEY:test_sk_zXLkKEypNArWmo50nX3lmeaxYG5R}
+    base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+    connect-timeout-seconds: 5
+    read-timeout-seconds: 10
+
 storage:
   s3:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}

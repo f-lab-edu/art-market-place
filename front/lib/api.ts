@@ -720,7 +720,7 @@ export const orderAPI = {
         return apiResponse.data
     },
 
-    // 결제 승인 (C-1: 내부 전이 mock. C-2에서 토스 결제위젯 confirm으로 교체 예정)
+    // 결제 승인 (C-2: 토스 결제위젯 redirect 후 success 페이지에서 호출. 백엔드가 토스 confirm 실호출)
     confirmPayment: async (
         buyerId: number,
         orderId: number,

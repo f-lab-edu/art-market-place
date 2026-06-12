@@ -1,173 +1,148 @@
-# 01 — spec-author 구현 계획: 주문/주문내역 C-1
+# 01 — spec-author 구현 계획: 주문 C-2 토스 결제 실연동
 
-설계: `_workspace/00_design.md` (= `docs/superpowers/specs/2026-06-12-order-c1-design.md`)
-AC 단일 출처: `docs/order/PRD.md`(ORDER-AC-01~24), `docs/cart/PRD.md`(CART-AC 갱신).
-범위: cart 락 마이그레이션 + 신규 `order` 도메인(생성2/내부confirm/취소/목록/상세/lazy만료). 결제 실연동·환불 API·프론트 위젯은 C-2.
+- 날짜: 2026-06-12
+- 설계: `_workspace/00_design.md` (= `docs/superpowers/specs/2026-06-12-order-c2-toss-design.md`)
+- AC 출처: `docs/order/PRD.md` ORDER-AC-25~30 (신규), ORDER-AC-14~16/17 (문구 갱신)
+- 범위: C-1의 내부 mock confirm/cancel을 실제 토스 API 호출로 교체. order 도메인 경계 유지.
 
----
+## 0. 전제 / 확인 사항 (모순 없음)
 
-## 0. 발견한 전제·모순 (임의 결정하지 않음 — 리더 판단 필요 항목 표시)
+- **DTO 변경 불필요**: 토스 confirm은 `{paymentKey, orderId, amount}`를 요구한다. 기존 `PaymentConfirmRequest(paymentKey, amount)`는 그대로 두고, 토스 `orderId`는 `OrderService`가 `order.getTossOrderId()`로 주입한다. 토스 `amount`는 검증된 `order.getTotalAmount()`를 보낸다(클라이언트 amount는 사전 일치 검증 용도로만 사용, 토스로는 서버가 신뢰하는 totalAmount를 전송).
+- **엔티티/스키마 변경 없음**: `Order`에 `tossOrderId`, `tossPaymentKey`가 이미 존재(C-1). 신규 컬럼 불필요 → `schema-doc-keeper`는 문서(PRD/ARCHITECTURE/ADR)만 동기화, DDL 변경 없음.
+- **컨트롤러/엔드포인트 시그니처 변경 없음**: confirm/cancel 경로·body 그대로. 동작(토스 호출 삽입)만 변경.
+- 토스 공개 테스트 secret key를 `application.yaml` 기본값으로 둔다(브레인스토밍 결정).
 
-1. **product 도메인 신규 메서드 필요(결정 필요 아님, 단 product AC는 내가 만들지 않음).**
-   현재 `Product`에는 `reserve()`(ACTIVE→RESERVED), `releaseReservation()`(RESERVED→ACTIVE)만 있고
-   - `SOLD_OUT` 전이 메서드(`sell()`/`markSoldOut()`: RESERVED→SOLD_OUT)와
-   - 환불 복구(`SOLD_OUT→ACTIVE`)가 **없다**.
-   `releaseReservation()`은 `RESERVED`에서만 동작하므로 환불(PAID 취소) 시 SOLD_OUT 복구에 쓸 수 없다.
-   → product 도메인에 전이 메서드 2개 추가가 필요하다. 이는 product 동작 변경이므로 **product PRD에 AC 추가가 동반되어야 한다**(예: `PRODUCT-AC-xx` RESERVED→SOLD_OUT, SOLD_OUT→ACTIVE 복구). 본 spec 범위상 order AC만 작성했으니, schema-doc-keeper/test-author가 product PRD AC 추가를 함께 처리하도록 위임한다. **order는 이 전이를 `ProductService`의 공개 예약 API를 통해서만 호출**한다(엔티티 직접 조작 금지).
+## 1. 토스 API 스펙 (확정)
 
-2. **cart "만료 없는 보관소" 결정(되돌릴 수 있는 결정).**
-   설계 §0은 카트 `expiresAt`/20분 만료/EXPIRED 제거를 명시하되 "spec 리뷰에서 이견 있으면 카트 만료 유지로 조정 가능"이라 적었다. 본 계획은 설계대로 **카트 만료 제거** 안을 채택해 CART-AC 갱신안을 제시한다. 다만 `Cart` 엔티티의 `expiresAt` 컬럼/CartStatus.EXPIRED를 물리 제거할지(스키마 변경) 또는 컬럼 유지+로직만 비활성화할지는 스키마 영향이 크므로 schema-doc-keeper와 협의한다. 본 계획 기본안: **컬럼/enum 유지, 만료·락 로직만 제거**(스키마 무변경, 마이그레이션 리스크 최소화). 물리 제거를 원하면 리더 확인 후 전환.
+| 동작 | 메서드·경로 | 요청 body | 인증 |
+| --- | --- | --- | --- |
+| 결제 승인 | `POST {baseUrl}/v1/payments/confirm` | `{ "paymentKey": ..., "orderId": ..., "amount": ... }` | `Authorization: Basic Base64(secretKey + ":")` |
+| 결제 취소(환불) | `POST {baseUrl}/v1/payments/{paymentKey}/cancel` | `{ "cancelReason": ... }` | 동일 |
 
-3. 동일상품 중복주문 충돌 판정 기준: 설계는 "다른 PENDING/PAID 주문에 잡혀 있으면 409". 구현은 `order_items` ⋈ `orders(status IN (PENDING,PAID))`로 productId 점유를 조회(네이티브). 상품 상태(RESERVED/SOLD_OUT)와 이중 가드가 되지만 **주문 점유를 1차 기준**으로 삼는다(상품 상태만으로는 cart 잔재와 구분 불가하던 과거 결합을 끊기 위함).
+- `baseUrl` 기본값: `https://api.tosspayments.com`.
+- Basic 토큰: `Base64.getEncoder().encodeToString((secretKey + ":").getBytes(UTF_8))` → 헤더 `Authorization: Basic <token>`.
+- Content-Type: `application/json`.
+- 성공 판정: HTTP 2xx + 응답 JSON `status == "DONE"`(confirm), cancel은 2xx + 취소 반영(`status`가 `CANCELED`/`PARTIAL_CANCELED` 또는 `cancels` 배열 존재) 확인.
+- 실패: 4xx/5xx 응답에 `{ "code": ..., "message": ... }` 형태의 토스 에러 본문.
 
----
+## 2. 신규 파일
 
-## 1. cart 락 마이그레이션 (reserve 제거 범위)
+### 2.1 `order/config/TossPaymentProperties.java`
+- 패턴: `GoogleOauthProperties` 동일(`@ConfigurationProperties` + `@Validated` + `@Component`, lombok `@Getter/@Setter`).
+- prefix: `payments.toss`.
+- 필드:
+  - `@NotBlank String secretKey;`
+  - `String baseUrl = "https://api.tosspayments.com";`
+  - `long connectTimeoutSeconds = 5;`
+  - `long readTimeoutSeconds = 10;`
 
-### 코드 변경 (backend-implementer)
+### 2.2 `order/service/TossPaymentClient.java` (인터페이스) + `TossPaymentRestClient.java` (구현)
+- 인터페이스 분리 = `GoogleOauthClient`/`GoogleOauthRestClient` 패턴(테스트에서 모킹 용이).
+- 생성자에서 `RestClient.builder().requestFactory(timeouts).baseUrl(properties.getBaseUrl()).build()`.
+- 시그니처:
+  ```
+  TossConfirmResponse confirm(String paymentKey, String orderId, BigDecimal amount);
+  TossCancelResponse  cancel(String paymentKey, String cancelReason);
+  ```
+- confirm 구현:
+  - body record `TossConfirmRequest(String paymentKey, String orderId, BigDecimal amount)`.
+  - `restClient.post().uri("/v1/payments/confirm").header(AUTHORIZATION, basicAuth()).contentType(APPLICATION_JSON).body(req).retrieve()...`
+  - 4xx/5xx → `onStatus`로 토스 에러 본문 파싱 후 `TossPaymentException`(도메인) throw. `RestClientException`도 동일 매핑.
+  - 응답 null 또는 `status != DONE` → 예외(승인 미완료).
+- cancel 구현: `uri("/v1/payments/{paymentKey}/cancel", paymentKey)`, body `TossCancelRequest(String cancelReason)`. 실패 매핑 동일.
+- `basicAuth()`: `"Basic " + Base64.getEncoder().encodeToString((secretKey + ":").getBytes(UTF_8))`.
 
-`CartService`에서 제거/수정:
-- `addProduct(...)`: `validateProductAvailable`/`assertProductNotLockedByOtherCart`/`product.reserve()` 호출 제거. 담기는 순수 보관 — 존재하는 상품을 카트에 추가만 한다. (상품 404 검증은 유지: 없는 상품은 담을 수 없음.)
-- `deleteCart`/`deleteProduct`/`expireOldCarts`: `releaseProductReservations(...)` 호출 제거(담기가 예약하지 않으므로 해제할 것이 없음).
-- `expireOldCarts(now)` 및 그 호출(`getCart`/`addProduct` 진입부) 제거. `lockUntil`/`CART_LOCK_DURATION`/`extendLock`/`isActiveAt` 만료 경로 제거.
-- `assertProductNotLockedByOtherCart`, `releaseProductReservations` 메서드 삭제.
-- `resolveActiveCartForRead`/`resolveCartForAdd`: "만료 여부" 필터(`isActiveAt`) 제거 → `status=ACTIVE`만으로 활성 카트 결정.
-- `ProductRepository` 의존: 담기 경로에서 상품 상태 검증/예약을 더 이상 하지 않으므로 존재 검증용으로만 유지(또는 `existsById`로 축소). RESERVED/release 사용처 제거.
+### 2.3 DTO (`order/service/dto/`)
+- `TossConfirmRequest(String paymentKey, String orderId, BigDecimal amount)`
+- `TossConfirmResponse(String paymentKey, String orderId, String status, BigDecimal totalAmount)` — `@JsonIgnoreProperties(ignoreUnknown = true)` 또는 record + relaxed binding(토스 응답 필드 다수, 필요 필드만).
+- `TossCancelRequest(String cancelReason)`
+- `TossCancelResponse(String paymentKey, String status, BigDecimal balanceAmount)` (필요 필드만).
+- `TossErrorResponse(String code, String message)` — 에러 본문 파싱용.
 
-`Cart` 엔티티: 기본안(전제 2)은 `expiresAt`/`extendLock`/`expire`/`isActiveAt`/CartStatus.EXPIRED **유지하되 미사용**으로 둔다(스키마 무변경). 물리 제거 전환 시 schema-doc-keeper가 DDL/엔티티/테스트 동시 변경.
+### 2.4 `order/exception/TossPaymentException.java`
+- `RuntimeException` 서브타입. `code`, `message` 보관.
+- `OrderRestControllerAdvice`에 핸들러 추가: `TossPaymentException` → `400`(결제/환불 실패, 토스 사유 메시지 포함). 토스 에러를 그대로 노출하지 않고 도메인 메시지로 감싼다.
+  - confirm 실패 → "Payment confirmation failed", cancel 실패 → "Payment cancellation(refund) failed". 토스 code는 로깅/응답 detail에 포함 가능.
 
-게스트 경로(`getGuestCart`/`addGuestProduct` 등)도 동일 원칙. 병합(`CartMergeService`)의 "상품 RESERVED 유지/락 연장" 문구는 의미를 잃으므로 단순 이동(중복 1개 유지)만 남긴다.
+## 3. 수정 파일
 
-### CART-AC 갱신안 (변경 후 문구 — schema-doc-keeper/test-author와 협업해 표 반영)
+### 3.1 `order/service/OrderService.java`
+- 의존성 추가: `private final TossPaymentClient tossPaymentClient;`
 
-원칙: **담기는 예약하지 않는다 / 카트는 만료 없는 보관소 / 상품 가용성은 ProductStatus로만**.
+- **`confirmPayment` 수정** — 삽입 위치는 기존 검증 순서를 유지하며 토스 호출만 끼워 넣는다:
+  1. `findOwnedOrThrow` → 항목 로드 → `expireIfNeeded` → EXPIRED면 `410`. (변경 없음 — AC-16)
+  2. **멱등 가드(토스 호출 전)**: `status == PAID`면 토스 재호출 없이 `toResponse` 반환. (AC-17/AC-30 — 위치가 토스 호출보다 앞이어야 멱등 보장)
+  3. `status != PENDING`이면 `409`. (변경 없음)
+  4. **요청 amount ↔ totalAmount 사전 검증**: 다르면 토스 호출 전에 `400`. (AC-15 — 토스 미호출)
+  5. **토스 confirm 호출**: `TossConfirmResponse resp = tossPaymentClient.confirm(request.paymentKey(), order.getTossOrderId(), order.getTotalAmount());`
+     - 클라이언트가 실패 시 `TossPaymentException` throw → advice가 `400`, 주문 PENDING 유지·상품 미전이. (AC-26)
+  6. **토스 응답 amount ↔ totalAmount 검증**: `resp.totalAmount().compareTo(order.getTotalAmount()) != 0`이면 `400`(토스 응답 금액 불일치), 전이하지 않음. (AC-27 — 3자 일치 마지막 축)
+  7. 모두 통과 → `order.pay(request.paymentKey(), now)` + `items.forEach(sellForOrder)`. (AC-14/AC-25)
+     - 비고: `paymentKey`는 `request.paymentKey()`(토스 successUrl이 돌려준 키)를 저장. `resp.paymentKey()`와 일치 검증을 옵션으로 추가 가능(불일치 시 400) — 설계 명시 범위는 아니므로 기본 미포함(YAGNI), 필요 시 구현자 재량 주석.
 
-| ID | 처리 | 변경 후 문구안 |
-| --- | --- | --- |
-| CART-AC-03 | 삭제 또는 완화 | (담기 가용성 검증 제거) → 삭제. 비가용 상품 차단은 주문 시점(ORDER-AC-06)으로 이동. |
-| CART-AC-07 | 삭제 | (타 카트 락 충돌 제거) → 삭제. 동시 점유 차단은 주문 시점(ORDER-AC-08)으로 이동. |
-| CART-AC-08 | 수정 | "추가에 성공하면 `cart_product`를 생성한다(상품 상태는 바꾸지 않는다 — 담기는 예약하지 않음)" |
-| CART-AC-09 | 삭제 | (`expiresAt` 연장 제거) → 삭제. |
-| CART-AC-10 | 수정 | "장바구니 삭제 시 상태를 `DELETED`로 바꾸고 담긴 항목을 제거한다(상품 상태는 그대로)" |
-| CART-AC-11 | 수정 | "장바구니 상품 삭제 시 해당 `cart_product`를 제거한다(상품 상태는 그대로)" |
-| CART-AC-12 | 삭제 | (만료 진입 시 예약 해제 제거) → 삭제. 카트는 만료되지 않는다. |
-| CART-AC-13 | 수정 | "`cartId=0`으로 조회하면 구매자의 최신 활성(`ACTIVE`) 장바구니를 반환한다(만료/락 연장 없음)" |
-| CART-AC-15 | 수정 | "`Guest-Token` 없이 게스트가 담기를 요청하면 게스트 카트(`buyerId=null`, `guestToken`)를 생성하고 `cart_product`를 추가하며 발급된 `guestToken`을 응답으로 반환한다(상품 상태 불변)" |
-| CART-AC-17 | 삭제 | (게스트 카트 만료 제거) → 삭제. |
-| CART-AC-18 | 삭제 | (타 카트 락 충돌, 게스트) → 삭제. |
-| CART-AC-21 | 수정 | "병합 시 회원 활성 카트가 있으면 게스트 항목을 회원 카트로 이동하되 중복 상품은 1개만 유지하고 게스트 카트는 `DELETED`(또는 종결)로 만든다(상품 상태/락 언급 제거)" |
-| CART-AC-04/05/06/14/16/19/20/22 | 유지 | 만료·락 무관 항목은 그대로(단 CART-AC-04/05/16의 "활성" 정의에서 `expiresAt` 의존 제거). |
+- **`cancel` 수정** — `PAID` 케이스에만 토스 cancel 삽입:
+  - `case PENDING`: 변경 없음(토스 미호출, `cancel()` + `releaseForOrder`). (AC-21)
+  - `case PAID`:
+    1. **토스 cancel 호출**: `tossPaymentClient.cancel(order.getTossPaymentKey(), "Buyer requested cancellation");`
+       - 실패 시 `TossPaymentException` → `400`(환불 실패), 상태/상품 미변경. (AC-29)
+    2. 성공 시 `order.refund()` + `items.forEach(restoreSoldForOrder)`. (AC-22/AC-28)
+  - `default`(종결 상태): `409`. (변경 없음 — AC-23)
+  - 토스 호출이 `order.refund()`(상태 전이)보다 **앞**에 와야 실패 시 트랜잭션 부수효과가 없다. 단, 토스 cancel 성공 후 DB 전이 중 예외가 나면 토스는 이미 취소된 상태로 불일치 가능 — 동기 플로우·테스트키 범위에서는 허용(웹훅/보상 트랜잭션은 범위 외, 설계 §범위 외). 구현 시 주석으로 명시.
 
-cart PRD 본문 갱신: 목표/모델/동작 규칙에서 "20분 예약 락", "expiresAt 연장", "만료 청소", "타 장바구니 락 충돌", "예약 전이/해제" 문단을 제거하고 "담기는 순수 보관, 예약은 주문 시점(order 도메인)" 으로 교체. ADR-001/002의 락 관련 결정은 "order로 이전됨" 주석을 달거나 order ADR로 링크.
+### 3.2 `order/exception/OrderRestControllerAdvice.java`
+- `@ExceptionHandler(TossPaymentException.class)` 추가 → `400`, `ApiResponse` 패턴 준수. 기존 advice 응답 형식 그대로.
 
-매핑: 위 갱신 ↔ `CartServiceTest`/`CartMergeServiceTest` 수정(test-author). 삭제 AC에 대응하던 테스트 제거, 수정 AC는 상품 상태 단언 제거.
+### 3.3 `src/main/resources/application.yaml`
+- 신규 키 추가(설정 누락 시 부팅 실패 방지 위해 기본 test secret key 제공):
+  ```yaml
+  payments:
+    toss:
+      secret-key: ${TOSS_SECRET_KEY:test_sk_...공개_테스트_시크릿키...}
+      base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+  ```
+- `secret-key`는 토스 공개 테스트키 기본값, 운영은 env override.
 
----
+## 4. 토스 에러 → 도메인 예외 매핑
 
-## 2. order 도메인 구현 (com.woobeee.artmarketplace.order)
+| 상황 | 토스 응답 | 클라이언트 처리 | advice 결과 |
+| --- | --- | --- | --- |
+| confirm 4xx (금액 불일치/이미 처리됨/잘못된 키 등) | `{code, message}` | `TossPaymentException(code, message)` | `400` 결제 실패 |
+| confirm 2xx지만 `status != DONE` | `status=ABORTED` 등 | `TossPaymentException` | `400` |
+| confirm 네트워크/5xx | `RestClientException` | `TossPaymentException`("upstream") | `400` (또는 `502` 검토 — 기본 `400`로 통일, 결제 미완료) |
+| cancel 4xx/5xx | 동일 | `TossPaymentException` | `400` 환불 실패 |
 
-### 2.1 entity / enum
+- 멱등 충돌(`ALREADY_PROCESSED_PAYMENT`)은 OrderService 멱등 가드(3.1-2)가 토스 호출 자체를 막으므로 정상 흐름에선 도달하지 않는다.
 
-- `entity/OrderStatus`: `PENDING, PAID, CANCELED, REFUNDED, EXPIRED`.
-- `entity/Order`: 필드 = PRD 모델. 정적 팩토리 `create(buyerId, addressSnapshot, items합계, tossOrderId, reservationExpiresAt)`; 전이 메서드 `pay(paymentKey, paidAt)`, `cancel()`(PENDING→CANCELED), `refund()`(PAID→REFUNDED), `expire()`(PENDING→EXPIRED). 불변식: 잘못된 상태 전이는 `IllegalStateException`(서비스에서 409로 변환). `isExpiredAt(now)` = `status==PENDING && now>reservationExpiresAt`.
-- `entity/OrderItem`: `create(orderId, productId, productName, price, quantity=1)`.
-- 배송지 스냅샷은 `Order`의 5개 컬럼으로 평면 보관(별도 임베디드도 가능, 단 product/auth 엔티티 침투 금지).
+## 5. 프론트엔드 플로우 개요 (참고 — 별도 frontend 작업)
 
-### 2.2 repository (네이티브 정렬 조인)
+1. `/checkout` "결제하기": 주문 생성(PENDING) → `tossOrderId`/`totalAmount` 확보.
+2. 토스 위젯 `requestPayment({ orderId: tossOrderId, orderName, amount: totalAmount, successUrl, failUrl, customerName })`.
+3. `successUrl` = `/checkout/success?paymentKey&orderId&amount` → 백엔드 confirm(`POST .../{orderId}/payments/confirm`, body `{paymentKey, amount}`) 호출 → 성공 시 완료.
+4. `failUrl` = `/checkout/fail` → 사유 표시.
+5. `front/lib/toss.ts`(SDK 로드, `NEXT_PUBLIC_TOSS_CLIENT_KEY`), `@tosspayments/tosspayments-sdk` 의존성 추가.
+- 백엔드 confirm은 토스 `orderId`(쿼리)를 받지 않아도 됨 — 서버가 `order.tossOrderId`로 토스 호출. 프론트 쿼리의 `orderId`는 우리 `orderId` 경로변수 매핑에만 사용.
 
-- `OrderRepository extends JpaRepository<Order,Long>`:
-  - 파생: `findByIdAndBuyerId(Long, Long)`(소유자 단건), `findByBuyerIdAndStatus(...)`.
-  - 네이티브: `findExpiredPendingIds(now)` (PENDING & reservation_expires_at < now), 중복 점유 검사 `existsActiveOrderForProducts(productIds)` — `order_items oi JOIN orders o ON oi.order_id=o.id WHERE o.status IN ('PENDING','PAID') AND oi.product_id IN (:ids)`(바인딩 파라미터, N+1 없음).
-  - 목록: `findByBuyerIdOrderByCreatedAtDesc(buyerId)` 후 항목 배치 IN 조회, 또는 단일 네이티브 조인으로 (order, item) 평면 행을 받아 서비스에서 그룹핑(N+1 금지).
-- `OrderItemRepository extends JpaRepository<OrderItem,Long>`:
-  - 파생: `findByOrderId(Long)`, 네이티브/파생 `findByOrderIdIn(Collection)`(목록 배치 로딩), `deleteByOrderId`.
+## 6. 스키마 변경 항목
 
-### 2.3 service — `OrderService` 공개 메서드 시그니처와 책임
+- **없음.** `Order.tossOrderId`/`tossPaymentKey`는 C-1에 존재. `_ddl.sql` 변경 불필요.
+- schema-doc-keeper 처리 목록: `docs/order/PRD.md`(본 작업으로 갱신 완료), `docs/order/adr/ADR-004-toss.md`(신규 — 연동 방식·키·멱등·환불·범위외), `docs/ARCHITECTURE.md` order 흐름에 토스 외부호출 1줄 추가, `docs/front/PRD.md` 결제 흐름 갱신.
 
-의존(생성자 주입, 전부 **서비스/리포지토리 경유**): `OrderRepository`, `OrderItemRepository`, `BuyerRepository`(존재·활성), `CartService`(활성 카트 항목 읽기/비우기 공개 메서드), `ProductService`(가격·상태 조회 + reserve/sell/release 예약 API), `AddressService`(`get(BUYER,buyerId,addressId)`), `TokenGenerator`(tossOrderId 발급).
+## 7. 구현 순서 & 완료 판정
 
-```
-@Transactional OrderResponse createFromCart(Long buyerId, CreateOrderRequest req)   // body: addressId
-@Transactional OrderResponse createDirect(Long buyerId, DirectOrderRequest req)     // body: productId, addressId
-@Transactional OrderResponse confirmPayment(Long buyerId, Long orderId, PaymentConfirmRequest req) // body: paymentKey, amount
-@Transactional(readOnly=true) List<OrderResponse> list(Long buyerId)
-@Transactional(readOnly=true) OrderResponse get(Long buyerId, Long orderId)
-@Transactional OrderResponse cancel(Long buyerId, Long orderId)
-private void expireIfNeeded(Order order, LocalDateTime now)   // lazy 만료 공용
-```
-
-책임:
-- **createFromCart**: `validateBuyer`(404) → `cartService`로 활성 카트 항목 productId 목록 조회(비면 400) → 공통 생성 → 성공 시 `cartService`로 카트 비우기.
-- **createDirect**: `validateBuyer` → 단일 productId로 공통 생성(카트 미접촉).
-- **공통 생성 로직**(private `placeOrder(buyerId, productIds, addressId)`):
-  1. 각 productId의 상품 가용성 검증(ProductService): ACTIVE 아니면 400.
-  2. `orderRepository.existsActiveOrderForProducts(productIds)` → true면 409.
-  3. `addressService.get(BUYER, buyerId, addressId)` → 404 시 그대로 전파(스냅샷 복사).
-  4. 각 상품 `ProductService.reserve(productId)`(ACTIVE→RESERVED).
-  5. `totalAmount` = 상품가 합(서버 계산), `tossOrderId=tokenGenerator.nextToken()`, `reservationExpiresAt=now+20분`.
-  6. `Order`(PENDING) + `OrderItem`(스냅샷, qty=1) 저장 → 응답.
-- **confirmPayment**: 소유자 단건 조회(404) → `expireIfNeeded`(만료면 EXPIRED+상품 release 후 409) → 이미 PAID면 멱등 반환 → `amount != totalAmount`면 400 → `order.pay(paymentKey, now)` + 각 상품 `ProductService.sell(productId)`(RESERVED→SOLD_OUT).
-- **list**: `validateBuyer` → 주문 최신순 조회 + 항목 배치 로딩(N+1 없음). 각 주문 `expireIfNeeded`(만료 반영). 응답 매핑.
-- **get**: 소유자 단건 조회(404) → `expireIfNeeded` → 응답.
-- **cancel**: 소유자 단건 조회(404) → `expireIfNeeded` → 상태별: PENDING→`cancel()`+상품 release; PAID→`refund()`+상품 `ProductService.restoreFromSold`(SOLD_OUT→ACTIVE); 종결상태면 409.
-- **expireIfNeeded**: `isExpiredAt(now)`면 `order.expire()`+각 상품 release.
-
-상수: `ORDER_RESERVATION_DURATION = Duration.ofMinutes(20)`.
-
-### 2.4 controller — `OrderController`
-
-- `@RestController @RequestMapping("/api/buyers/{buyerId}/orders")`.
-- `POST /` → createFromCart, `POST /direct` → createDirect, `POST /{orderId}/payments/confirm` → confirmPayment, `GET /` → list, `GET /{orderId}` → get, `POST /{orderId}/cancel` → cancel.
-- 응답은 도메인 `ApiResponse<T>` 래핑(cart/product 패턴 따름).
-
-### 2.5 DTO (api/request, api/response)
-
-- request: `CreateOrderRequest(Long addressId)`, `DirectOrderRequest(Long productId, Long addressId)`, `PaymentConfirmRequest(String paymentKey, BigDecimal amount)`. Bean Validation(@NotNull/@Positive)으로 400 일관 처리.
-- response: `OrderResponse(id, status, recipient.../address snapshot, totalAmount, tossOrderId, tossPaymentKey, reservationExpiresAt, paidAt, createdAt, updatedAt, List<OrderItemResponse> items)`, `OrderItemResponse(id, productId, productName, price, quantity)`.
-
-### 2.6 exception — `OrderRestControllerAdvice`
-
-- `ResponseStatusException` 전파(404/400/409/410)를 도메인 advice로 일관 응답. Validation 실패 400.
-
----
-
-## 3. 도메인 경계 디커플링 방식
-
-| 협력 | 호출 방식 | 비고 |
-| --- | --- | --- |
-| order → product (가격/가용성 조회, reserve/sell/release/restore) | **`ProductService` 공개 메서드** | product에 예약 API 신설 필요(전제 1). 결합도 우려 시 reserve/sell/release를 `ApplicationEvent`(order 발행 → product 리스너)로 단방향화 가능. 단, 생성 시 가격/가용성은 동기 조회가 필요하므로 최소한 read는 서비스 직접 호출. |
-| order → cart (활성 카트 항목 읽기, 비우기) | **`CartService` 공개 메서드** | 필요 시 `CartService`에 `getActiveCartProductIds(buyerId)`, `clearActiveCart(buyerId)` 추가(cart 도메인 내부 구현). order는 `CartProduct` 직접 접근 금지. |
-| order → auth (배송지 스냅샷) | **`AddressService.get(BUYER, buyerId, addressId)`** → `AddressResponse` | 이미 소유자 검증·404 포함. `Address` 엔티티 미접근. |
-| order → auth (buyer 활성) | `BuyerRepository.findById().filter(isActive)` | cart와 동일 패턴. |
-
-원칙: `order` 패키지가 타 도메인 **엔티티**를 import 하지 않는다(DTO/서비스 인터페이스만). 신규 도메인 간 의존은 order→{product,cart,auth} 단방향만 생긴다(역방향 금지).
-
----
-
-## 4. 단계별 구현 순서 ↔ ORDER-AC 매핑
-
-| 단계 | 산출물 | 의존 | 커버 AC | 완료 판정 기준 |
+| 순서 | 단계 | 산출물 | 커버 AC | 완료 판정 |
 | --- | --- | --- | --- | --- |
-| S1 | product 예약 API 확장(reserve 유지 + `sell` RESERVED→SOLD_OUT, `restoreFromSold` SOLD_OUT→ACTIVE) + product PRD AC 추가 | product | (PRODUCT-AC 신규) | 컴파일 + product 전이 테스트 통과 |
-| S2 | cart 마이그레이션(§1): 담기 비예약·만료 제거 + CART-AC 갱신 | cart | CART-AC(갱신) | `CartServiceTest`/`CartMergeServiceTest` 갱신 통과, 담기 시 상품 상태 불변 |
-| S3 | order entity/enum + repository(네이티브 조인/만료/중복점유) | S1 | — | SchemaValidationTest 통과(orders/order_items DDL 추가 후), 리포지토리 슬라이스 테스트 |
-| S4 | OrderService 생성 2경로(`placeOrder`/createFromCart/createDirect) | S1,S2,S3, AddressService, CartService | 01,02,03,04,05,06,07,08,09,10,11,12,13 | `OrderServiceTest` 생성 케이스 통과 |
-| S5 | OrderService confirmPayment(내부 전이) | S4 | 14,15,16,17 | 금액검증·만료·멱등·SOLD_OUT 전이 테스트 통과 |
-| S6 | OrderService list/get + lazy 만료 | S4 | 18,19,20,24 | 목록 N+1 없음(쿼리 카운트), 소유자 404, 만료 반영 |
-| S7 | OrderService cancel(PENDING→CANCELED / PAID→REFUNDED + 상품복구) | S5,S6 | 21,22,23,24 | 취소 전이 + 상품 ACTIVE 복구 테스트 통과 |
-| S8 | OrderController + DTO + OrderRestControllerAdvice | S4~S7 | 01,11,15,20,23 (HTTP 코드) | 컨트롤러/통합 테스트, 400/404/409 응답 매핑 |
-| S9 | 문서/스키마 동기화(`_ddl.sql` orders/order_items, ARCHITECTURE, order ADR, cart PRD 본문) | S2,S3 | — | `./mvnw test -D...=validate` 통과 |
-| S10 | 프론트(/checkout, /mypage/orders) — 별도 담당 | S8 | — | `cd front && npm run build` 통과(C-1 범위) |
+| 1 | TossPaymentProperties + application.yaml 키 | config + yaml | — | 부팅 시 바인딩, `mvnw test` 컨텍스트 로드 성공 |
+| 2 | DTO + TossPaymentException + advice 핸들러 | dto/, exception/ | AC-26/29 매핑 | 컴파일 통과 |
+| 3 | TossPaymentClient(인터페이스) + RestClient 구현 | service/ | AC-25/28 | confirm/cancel 시그니처·Basic 인증·에러 매핑 구현, 단위 테스트 모킹 가능 |
+| 4 | OrderService.confirmPayment 토스 삽입 | OrderService | AC-14·15·16·17·25·26·27·30 | 멱등 가드가 토스 호출 앞, 3자 검증 모두 존재 |
+| 5 | OrderService.cancel(PAID) 토스 삽입 | OrderService | AC-21·22·28·29 | PAID만 cancel 호출, 실패 시 미전이 |
+| 6 | 테스트(test-author): TossPaymentClient 모킹으로 AC-25~30 + 14~17/21~22 회귀 | OrderServiceTest | 전체 | `mvnw test ... validate` 통과, 각 AC ID 주석 참조 |
+| 7 | 문서(schema-doc-keeper): ADR-004 등 §6 목록 | docs | — | 문서 동기화 |
+| 8 | 프론트(frontend) §5 | front/ | — | `tsc` + `npm run build` 통과 |
 
-전 단계 공통 검증:
-```
-./mvnw test -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.jpa.properties.hibernate.hbm2ddl.auto=validate
-cd front && npm run build
-```
+- 6번에서 `TossPaymentClient`는 모킹: confirm 성공/실패/응답금액불일치, cancel 성공/실패 케이스 스텁으로 AC 검증. 실제 토스 호출은 테스트키 기반 수동 확인(자동 테스트 범위 외).
 
-## 5. 스키마 변경 항목 (schema-doc-keeper 처리 대상)
+## 8. 도메인 경계 확인
 
-- 신규 테이블 `orders`(필드: id, buyer_id, status, recipient_name, phone_number, zipcode, address1, address2, total_amount NUMERIC(19,2), toss_order_id UNIQUE, toss_payment_key NULL, reservation_expires_at, paid_at NULL, created_at, updated_at).
-- 신규 테이블 `order_items`(id, order_id FK, product_id, product_name, price NUMERIC(19,2), quantity).
-- `docs/_ddl.sql`에 DDL 추가, `SchemaValidationTest`로 JPA↔PG 정합성 검증.
-- cart: 기본안은 스키마 무변경(전제 2). 물리 제거 전환 시 `cart.expires_at`/`CartStatus.EXPIRED` 제거 DDL 별도 등록 — **리더 승인 필요**.
+- 신규 코드는 전부 `com.woobeee.artmarketplace.order` 하위. 외부 PG 호출은 `TossPaymentClient` 단일 진입점.
+- 토스 SDK/응답 record는 order 도메인 밖으로 노출되지 않음. 새 도메인 간 의존 없음(product/cart/auth 협력은 C-1 그대로).

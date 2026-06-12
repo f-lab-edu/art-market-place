@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, CreditCard, Home, Loader2, MapPin, Star } from "lucide-react"
+import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +12,7 @@ import { Separator } from "@/components/ui/separator"
 import { addressAPI, cartAPI, orderAPI, productAPI } from "@/lib/api"
 import type { Address, Order, ProductSummary } from "@/lib/types"
 import { useAuth } from "@/hooks/use-auth"
+import { buildCustomerKey, initTossWidgets, rememberOrderMapping } from "@/lib/toss"
 
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("ko-KR", {
@@ -49,6 +51,10 @@ function CheckoutContent() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // 토스 결제위젯: 결제수단 UI가 렌더되어야 requestPayment를 호출할 수 있다.
+  const widgetsRef = useRef<TossPaymentsWidgets | null>(null)
+  const [widgetReady, setWidgetReady] = useState(false)
+  const [widgetError, setWidgetError] = useState(false)
 
   const load = useCallback(async () => {
     if (memberId == null) {
@@ -98,8 +104,57 @@ function CheckoutContent() {
     [addresses, selectedAddressId]
   )
 
+  // 항목/금액이 준비되면 토스 결제위젯(결제수단 + 약관 UI)을 한 번 렌더한다.
+  const canRenderWidget =
+    !authLoading && !isLoading && !error && memberId != null && !isSeller && items.length > 0
+
+  useEffect(() => {
+    if (!canRenderWidget || memberId == null || totalPrice <= 0) {
+      return
+    }
+    if (widgetsRef.current != null) {
+      // 이미 렌더됨 → 금액만 갱신.
+      void widgetsRef.current.setAmount({ currency: "KRW", value: totalPrice })
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const widgets = await initTossWidgets(buildCustomerKey(memberId))
+        if (cancelled) {
+          return
+        }
+        await widgets.setAmount({ currency: "KRW", value: totalPrice })
+        await Promise.all([
+          widgets.renderPaymentMethods({ selector: "#toss-payment-methods" }),
+          widgets.renderAgreement({ selector: "#toss-agreement" }),
+        ])
+        if (cancelled) {
+          return
+        }
+        widgetsRef.current = widgets
+        setWidgetReady(true)
+      } catch {
+        if (!cancelled) {
+          setWidgetError(true)
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // totalPrice는 위 분기에서 setAmount로 반영하므로 의존성에서 제외(최초 1회 렌더).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRenderWidget, memberId])
+
   const handlePay = async () => {
-    if (memberId == null || selectedAddressId == null || items.length === 0) {
+    const widgets = widgetsRef.current
+    if (
+      memberId == null ||
+      selectedAddressId == null ||
+      items.length === 0 ||
+      widgets == null
+    ) {
       return
     }
     setSubmitting(true)
@@ -109,18 +164,31 @@ function CheckoutContent() {
         ? await orderAPI.createDirect(memberId, directProductId as number, selectedAddressId)
         : await orderAPI.createFromCart(memberId, selectedAddressId)
 
-      // 2) 결제 승인.
-      // C-1은 토스 위젯 없이 내부 confirm으로 PENDING→PAID 전이한다.
-      // C-2에서 토스 결제위젯(SDK) 연동 + /v1/payments/confirm 실호출로 교체 예정.
-      const paid = await orderAPI.confirmPayment(memberId, order.id, {
-        paymentKey: `c-1-mock-${order.tossOrderId}`,
-        amount: order.totalAmount,
-      })
+      // 토스 successUrl은 우리 PK가 아닌 tossOrderId를 돌려주므로,
+      // {tossOrderId → 우리 orderId(PK)} 매핑을 저장해 success 페이지에서 복원한다.
+      rememberOrderMapping(order.tossOrderId, order.id)
 
-      // 3) 성공 시 결과 페이지로 이동.
-      router.push(`/checkout/success?orderId=${paid.id}`)
+      // 위젯에 표시한 금액과 서버가 확정한 금액이 일치하도록 동기화.
+      await widgets.setAmount({ currency: "KRW", value: order.totalAmount })
+
+      const orderName =
+        items.length > 1
+          ? `${items[0].product?.name ?? "작품"} 외 ${items.length - 1}건`
+          : items[0].product?.name ?? "작품 주문"
+      const origin = window.location.origin
+
+      // 2) 토스 결제위젯으로 결제 요청(redirect 방식).
+      //    성공 시 successUrl?paymentKey&orderId&amount, 실패 시 failUrl?code&message로 이동.
+      await widgets.requestPayment({
+        orderId: order.tossOrderId,
+        orderName,
+        successUrl: `${origin}/checkout/success`,
+        failUrl: `${origin}/checkout/fail`,
+        customerName: order.recipientName,
+      })
+      // redirect 방식은 페이지가 이동하므로 이후 코드는 실행되지 않는다.
     } catch {
-      // apiRequest가 사용자에게 alert로 안내한다.
+      // 주문 생성 실패는 apiRequest가 alert로 안내. 결제 요청 취소/실패는 위젯이 안내.
       setSubmitting(false)
     }
   }
@@ -310,9 +378,38 @@ function CheckoutContent() {
               </div>
             </div>
 
+            <Separator />
+
+            {/* 토스 결제위젯: 결제수단 + 약관 UI */}
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold">결제수단</h2>
+              {widgetError ? (
+                <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                  결제 모듈을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
+                </div>
+              ) : (
+                <>
+                  <div id="toss-payment-methods" />
+                  <div id="toss-agreement" />
+                  {!widgetReady && (
+                    <div className="flex items-center justify-center gap-2 rounded-md border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      결제 수단을 불러오는 중...
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
             <Button
               className="h-12 w-full text-base"
-              disabled={submitting || selectedAddressId == null || items.length === 0}
+              disabled={
+                submitting ||
+                selectedAddressId == null ||
+                items.length === 0 ||
+                !widgetReady ||
+                widgetError
+              }
               onClick={handlePay}
             >
               {submitting ? (

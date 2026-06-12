@@ -14,8 +14,11 @@ import com.woobeee.artmarketplace.order.api.response.OrderResponse;
 import com.woobeee.artmarketplace.order.entity.Order;
 import com.woobeee.artmarketplace.order.entity.OrderItem;
 import com.woobeee.artmarketplace.order.entity.OrderStatus;
+import com.woobeee.artmarketplace.order.exception.TossPaymentException;
 import com.woobeee.artmarketplace.order.repository.OrderItemRepository;
 import com.woobeee.artmarketplace.order.repository.OrderRepository;
+import com.woobeee.artmarketplace.order.service.dto.TossCancelResponse;
+import com.woobeee.artmarketplace.order.service.dto.TossConfirmResponse;
 import com.woobeee.artmarketplace.product.service.ProductService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,17 +37,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 주문 C-1 OrderService 동작 검증 (ORDER-AC-01~24).
+ * 주문 OrderService 동작 검증 (ORDER-AC-01~30).
  *
  * <p>도메인 경계상 OrderService는 product/cart/auth 엔티티에 직접 접근하지 않고 공개 서비스 메서드로만
  * 협력하므로, 협력 도메인은 전부 Mockito mock으로 대체한다. 검증 초점은 주문 상태 전이/예약 락 전이/
  * 서버 금액 계산/배송지 스냅샷/lazy 만료의 계약이다.
+ *
+ * <p>C-2(토스 연동)부터 외부 PG는 {@link TossPaymentClient}를 모킹해 주입한다. confirm/cancel은
+ * 토스 호출 성공·실패·응답 금액 불일치·멱등(무호출) 시나리오를 stub/verify로 검증한다(DB/네트워크 불필요).
  */
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
@@ -71,6 +79,9 @@ class OrderServiceTest {
 
     @Mock
     private TokenGenerator tokenGenerator;
+
+    @Mock
+    private TossPaymentClient tossPaymentClient;
 
     @InjectMocks
     private OrderService orderService;
@@ -302,16 +313,19 @@ class OrderServiceTest {
     }
 
     // ----------------------------------------------------------------------
-    // 결제 승인 (내부 전이)
+    // 결제 승인 (토스 confirm 연동) — ORDER-AC-14~17, 25~27, 30
     // ----------------------------------------------------------------------
 
-    // ORDER-AC-14: amount가 totalAmount와 일치하면 PENDING→PAID, 상품 RESERVED→SOLD_OUT, paymentKey/paidAt 기록.
+    // ORDER-AC-14 / ORDER-AC-25: amount=totalAmount이고 토스 confirm이 성공(DONE)하면
+    // PENDING→PAID, 상품 RESERVED→SOLD_OUT, paymentKey/paidAt 기록. 토스 confirm 호출을 verify한다.
     @Test
-    void confirmPayment_withMatchingAmount_transitionsToPaidAndSellsProducts() {
+    void confirmPayment_withMatchingAmountAndTossDone_transitionsToPaidAndSellsProducts() {
         Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
         OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
         when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
         when(orderItemRepository.findByOrderId(600L)).thenReturn(List.of(item));
+        when(tossPaymentClient.confirm(anyString(), anyString(), any()))
+                .thenReturn(tossConfirmDone("pay-key-1", order.getTossOrderId(), new BigDecimal("350.00")));
 
         OrderResponse response = orderService.confirmPayment(
                 BUYER_ID, 600L, new PaymentConfirmRequest("pay-key-1", new BigDecimal("350.00")));
@@ -320,11 +334,13 @@ class OrderServiceTest {
         assertThat(response.tossPaymentKey()).isEqualTo("pay-key-1");
         assertThat(response.paidAt()).isNotNull();
         verify(productService).sellForOrder(101L);
+        // 서버가 신뢰하는 tossOrderId/totalAmount로 confirm 호출(요청 paymentKey 사용).
+        verify(tossPaymentClient).confirm("pay-key-1", order.getTossOrderId(), new BigDecimal("350.00"));
     }
 
-    // ORDER-AC-15: amount가 totalAmount와 다르면 400이고 상태/상품을 바꾸지 않는다.
+    // ORDER-AC-15: 요청 amount가 totalAmount와 다르면 토스를 호출하지 않고(never) 400, 상태/상품 미전이.
     @Test
-    void confirmPayment_withMismatchedAmount_returns400AndDoesNotTransition() {
+    void confirmPayment_withMismatchedAmount_returns400WithoutCallingToss() {
         Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
         OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
         when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
@@ -336,12 +352,14 @@ class OrderServiceTest {
                 .satisfies(ex -> assertThat(status(ex)).isEqualTo(HttpStatus.BAD_REQUEST));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        // 사전 금액 검증 실패 → 토스 미호출.
+        verify(tossPaymentClient, never()).confirm(anyString(), anyString(), any());
         verify(productService, never()).sellForOrder(anyLong());
     }
 
-    // ORDER-AC-16: 예약 만료된 PENDING 주문에 결제 승인하면 EXPIRED 전이 + 상품 release 후 410.
+    // ORDER-AC-16: 예약 만료된 PENDING 주문에 결제 승인하면 토스 호출 전 EXPIRED 전이 + 상품 release 후 410.
     @Test
-    void confirmPayment_onExpiredReservation_expiresAndReturnsGone() {
+    void confirmPayment_onExpiredReservation_expiresAndReturnsGoneWithoutCallingToss() {
         Order order = pendingOrder(600L, new BigDecimal("350.00"), pastExpiry());
         OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
         when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
@@ -353,14 +371,16 @@ class OrderServiceTest {
                 .satisfies(ex -> assertThat(status(ex)).isEqualTo(HttpStatus.GONE));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.EXPIRED);
-        // 만료 시 상품 예약을 ACTIVE로 해제하고 결제 전이는 일어나지 않는다.
+        // 만료 시 상품 예약을 ACTIVE로 해제하고 결제 전이/토스 호출은 일어나지 않는다.
         verify(productService).releaseForOrder(101L);
         verify(productService, never()).sellForOrder(anyLong());
+        verify(tossPaymentClient, never()).confirm(anyString(), anyString(), any());
     }
 
-    // ORDER-AC-17: 이미 PAID인 주문에 동일 결제 승인을 다시 하면 멱등하게 동일 결과를 반환하고 부수효과가 없다.
+    // ORDER-AC-17 / ORDER-AC-30: 이미 PAID인 주문에 동일 결제 승인을 다시 하면 멱등하게 동일 결과를 반환하고
+    // 토스 confirm을 재호출하지 않으며(never) 중복 전이/판매 부수효과가 없다.
     @Test
-    void confirmPayment_whenAlreadyPaid_isIdempotent() {
+    void confirmPayment_whenAlreadyPaid_isIdempotentAndDoesNotCallToss() {
         Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
         order.pay("pay-key-1", LocalDateTime.now());
         OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
@@ -371,7 +391,49 @@ class OrderServiceTest {
                 BUYER_ID, 600L, new PaymentConfirmRequest("pay-key-1", new BigDecimal("350.00")));
 
         assertThat(response.status()).isEqualTo(OrderStatus.PAID);
-        // 중복 전이/판매 부수효과 없음.
+        // 멱등: 토스 재호출 없음, 중복 전이/판매 부수효과 없음.
+        verify(tossPaymentClient, never()).confirm(anyString(), anyString(), any());
+        verify(productService, never()).sellForOrder(anyLong());
+    }
+
+    // ORDER-AC-26: 토스 confirm이 실패(TossPaymentException)하면 미전이·PENDING 유지·상품 RESERVED 유지·400.
+    @Test
+    void confirmPayment_whenTossConfirmFails_keepsPendingAndDoesNotSell() {
+        Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
+        OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
+        when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(600L)).thenReturn(List.of(item));
+        when(tossPaymentClient.confirm(anyString(), anyString(), any()))
+                .thenThrow(new TossPaymentException("REJECT_CARD_COMPANY", "Payment rejected"));
+
+        // 토스 예외는 advice가 400으로 매핑한다. 서비스 레벨에서는 TossPaymentException이 그대로 전파된다.
+        assertThatThrownBy(() -> orderService.confirmPayment(
+                BUYER_ID, 600L, new PaymentConfirmRequest("pay-key-1", new BigDecimal("350.00"))))
+                .isInstanceOf(TossPaymentException.class);
+
+        // 미전이: PENDING 유지, 상품 RESERVED 유지(sell 미호출, 예약 release 미호출).
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        verify(productService, never()).sellForOrder(anyLong());
+        verify(productService, never()).releaseForOrder(anyLong());
+    }
+
+    // ORDER-AC-27: 토스 응답 amount가 totalAmount와 다르면(3자 불일치) 미전이·400. 토스는 호출되었으나 응답 금액이 어긋남.
+    @Test
+    void confirmPayment_whenTossAmountMismatch_returns400AndDoesNotTransition() {
+        Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
+        OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
+        when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(600L)).thenReturn(List.of(item));
+        // 요청·주문은 350.00이지만 토스 응답은 999.00 → 3자 불일치.
+        when(tossPaymentClient.confirm(anyString(), anyString(), any()))
+                .thenReturn(tossConfirmDone("pay-key-1", order.getTossOrderId(), new BigDecimal("999.00")));
+
+        assertThatThrownBy(() -> orderService.confirmPayment(
+                BUYER_ID, 600L, new PaymentConfirmRequest("pay-key-1", new BigDecimal("350.00"))))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(status(ex)).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
         verify(productService, never()).sellForOrder(anyLong());
     }
 
@@ -460,21 +522,49 @@ class OrderServiceTest {
         assertThat(response.status()).isEqualTo(OrderStatus.CANCELED);
         verify(productService).releaseForOrder(101L);
         verify(productService, never()).restoreSoldForOrder(anyLong());
+        // PENDING 취소는 결제 전이므로 토스 cancel을 호출하지 않는다.
+        verify(tossPaymentClient, never()).cancel(anyString(), anyString());
     }
 
-    // ORDER-AC-22: PAID 주문을 취소하면 REFUNDED로 전이하고 상품을 SOLD_OUT→ACTIVE로 복구한다.
+    // ORDER-AC-22 / ORDER-AC-28: PAID 주문 취소 시 tossPaymentKey로 토스 cancel을 호출하고 성공한 경우에만
+    // REFUNDED로 전이하고 상품을 SOLD_OUT→ACTIVE로 복구한다. 토스 cancel 호출을 verify한다.
     @Test
-    void cancel_paidOrder_transitionsToRefundedAndRestoresProduct() {
+    void cancel_paidOrder_callsTossCancelThenTransitionsToRefundedAndRestoresProduct() {
         Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
         order.pay("pay-key-1", LocalDateTime.now());
         OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
         when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
         when(orderItemRepository.findByOrderId(600L)).thenReturn(List.of(item));
+        when(tossPaymentClient.cancel(eq("pay-key-1"), anyString()))
+                .thenReturn(tossCancelResponse("pay-key-1", new BigDecimal("0")));
 
         OrderResponse response = orderService.cancel(BUYER_ID, 600L);
 
         assertThat(response.status()).isEqualTo(OrderStatus.REFUNDED);
         verify(productService).restoreSoldForOrder(101L);
+        verify(productService, never()).releaseForOrder(anyLong());
+        // 저장된 tossPaymentKey로 토스 cancel을 호출한다.
+        verify(tossPaymentClient).cancel(eq("pay-key-1"), anyString());
+    }
+
+    // ORDER-AC-29: PAID 주문 취소 시 토스 cancel이 실패하면 미전이(PAID 유지)·상품 미복구·400.
+    @Test
+    void cancel_paidOrder_whenTossCancelFails_keepsPaidAndDoesNotRestore() {
+        Order order = pendingOrder(600L, new BigDecimal("350.00"), futureExpiry());
+        order.pay("pay-key-1", LocalDateTime.now());
+        OrderItem item = orderItem(600L, 101L, new BigDecimal("350.00"));
+        when(orderRepository.findByIdAndBuyerId(600L, BUYER_ID)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(600L)).thenReturn(List.of(item));
+        when(tossPaymentClient.cancel(eq("pay-key-1"), anyString()))
+                .thenThrow(new TossPaymentException("ALREADY_CANCELED_PAYMENT", "Cancel failed"));
+
+        // 토스 cancel 예외는 advice가 400으로 매핑한다. 서비스 레벨에서는 TossPaymentException이 전파된다.
+        assertThatThrownBy(() -> orderService.cancel(BUYER_ID, 600L))
+                .isInstanceOf(TossPaymentException.class);
+
+        // 미전이: PAID 유지, 상품 미복구(토스 호출이 전이보다 앞이라 부수효과 없음).
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        verify(productService, never()).restoreSoldForOrder(anyLong());
         verify(productService, never()).releaseForOrder(anyLong());
     }
 
@@ -534,6 +624,16 @@ class OrderServiceTest {
 
     private OrderItem orderItem(Long orderId, Long productId, BigDecimal price) {
         return OrderItem.create(orderId, productId, "Product-" + productId, price);
+    }
+
+    /** 토스 confirm 성공(status DONE) 응답 픽스처. */
+    private TossConfirmResponse tossConfirmDone(String paymentKey, String tossOrderId, BigDecimal totalAmount) {
+        return new TossConfirmResponse(paymentKey, tossOrderId, "DONE", totalAmount);
+    }
+
+    /** 토스 cancel 응답 픽스처. */
+    private TossCancelResponse tossCancelResponse(String paymentKey, BigDecimal balanceAmount) {
+        return new TossCancelResponse(paymentKey, "CANCELED", balanceAmount);
     }
 
     private LocalDateTime futureExpiry() {

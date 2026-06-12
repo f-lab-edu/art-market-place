@@ -16,6 +16,7 @@ import com.woobeee.artmarketplace.order.entity.OrderItem;
 import com.woobeee.artmarketplace.order.entity.OrderStatus;
 import com.woobeee.artmarketplace.order.repository.OrderItemRepository;
 import com.woobeee.artmarketplace.order.repository.OrderRepository;
+import com.woobeee.artmarketplace.order.service.dto.TossConfirmResponse;
 import com.woobeee.artmarketplace.product.service.ProductService;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -48,6 +49,7 @@ public class OrderService {
     private final ProductService productService;
     private final AddressService addressService;
     private final TokenGenerator tokenGenerator;
+    private final TossPaymentClient tossPaymentClient;
 
     @Transactional
     public OrderResponse createFromCart(Long buyerId, CreateOrderRequest request) {
@@ -88,10 +90,26 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order cannot be paid in its current state");
         }
 
+        // (ORDER-AC-15) 요청 amount ↔ totalAmount 사전 검증: 다르면 토스 호출 전에 거부, 미전이.
         if (order.getTotalAmount().compareTo(request.amount()) != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount does not match order total");
         }
 
+        // (ORDER-AC-25/26) 토스 confirm 호출. 서버가 신뢰하는 tossOrderId/totalAmount로 승인 요청한다.
+        // 실패 시 TossPaymentException → advice가 400으로 매핑, 주문은 PENDING 유지·상품 미전이(예약은 만료까지 유효).
+        TossConfirmResponse confirmResponse = tossPaymentClient.confirm(
+                request.paymentKey(),
+                order.getTossOrderId(),
+                order.getTotalAmount());
+
+        // (ORDER-AC-27) 토스 응답 amount ↔ totalAmount 3자 일치 검증의 마지막 축. 불일치 시 미전이.
+        if (confirmResponse.totalAmount() == null
+                || confirmResponse.totalAmount().compareTo(order.getTotalAmount()) != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Toss confirmed amount does not match order total");
+        }
+
+        // (ORDER-AC-14/25) confirm 성공(DONE) + 금액 3자 일치일 때만 전이. paymentKey는 요청 키를 저장.
         order.pay(request.paymentKey(), LocalDateTime.now());
         items.forEach(item -> productService.sellForOrder(item.getProductId()));
 
@@ -138,6 +156,11 @@ public class OrderService {
                 items.forEach(item -> productService.releaseForOrder(item.getProductId()));
             }
             case PAID -> {
+                // (ORDER-AC-28/29) 토스 cancel을 먼저 호출하고, 성공한 경우에만 REFUNDED로 전이한다.
+                // 실패 시 TossPaymentException → advice가 400으로 매핑, 상태/상품 미변경.
+                // 토스 호출이 상태 전이보다 앞에 와야 실패 시 트랜잭션 부수효과가 없다.
+                // (취소 성공 후 DB 전이 중 예외가 나면 토스만 취소된 불일치가 가능하나, 동기/테스트키 범위에서 허용 — 웹훅/보상은 범위 외)
+                tossPaymentClient.cancel(order.getTossPaymentKey(), "Buyer requested cancellation");
                 order.refund();
                 items.forEach(item -> productService.restoreSoldForOrder(item.getProductId()));
             }

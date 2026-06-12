@@ -57,8 +57,8 @@ art-market-place
 - Service: `OrderService`(생성/결제확인/목록/상세/취소/lazy 만료)
 - Repository: `OrderRepository`, `OrderItemRepository`. 목록/상세 조인은 네이티브 SQL(IN 배치, N+1 없음), 소유자 단건은 JPA 파생 메서드. 동일 상품 점유 검사는 `order_items ⋈ orders WHERE status IN (PENDING, PAID)` 네이티브 쿼리.
 - Entity: `Order`(배송지 5컬럼 스냅샷 + `total_amount` + `toss_order_id` UNIQUE + `reservation_expires_at`), `OrderItem`(상품 스냅샷 `product_name`/`price`, `quantity=1`), `OrderStatus`(`PENDING`/`PAID`/`CANCELED`/`REFUNDED`/`EXPIRED`)
-- 도메인 경계: order → {product, cart, auth} 단방향. 타 도메인 엔티티 import 없이 `ProductService`/`CartService`/`AddressService` 공개 메서드와 `BuyerRepository`만 동기 호출(설계상 신규 ApplicationEvent 없음). 상품 전이는 호출 트랜잭션에 합류해 주문과 원자적으로 커밋/롤백.
-- 상세: `docs/order/adr/ADR-001-orderstatemachine.md`(상태 머신), `docs/order/adr/ADR-002-lockmigration.md`(cart→order 락 이전), `docs/order/adr/ADR-003-domainboundary.md`(도메인 경계·동기 호출).
+- 도메인 경계: order → {product, cart, auth} 단방향. 타 도메인 엔티티 import 없이 `ProductService`/`CartService`/`AddressService` 공개 메서드와 `BuyerRepository`만 동기 호출(설계상 신규 ApplicationEvent 없음). 상품 전이는 호출 트랜잭션에 합류해 주문과 원자적으로 커밋/롤백. 외부 PG는 `TossPaymentClient`(`TossPaymentRestClient`, `config/TossPaymentProperties`)로만 호출(C-2).
+- 상세: `docs/order/adr/ADR-001-orderstatemachine.md`(상태 머신), `docs/order/adr/ADR-002-lockmigration.md`(cart→order 락 이전), `docs/order/adr/ADR-003-domainboundary.md`(도메인 경계·동기 호출), `docs/order/adr/ADR-004-toss.md`(토스 실연동: 결제위젯+서버 confirm, 단일 진입점·금액 3자 검증·멱등).
 
 ### `blog`
 
@@ -141,16 +141,16 @@ art-market-place
 2. 첫 담기에서 `Guest-Token`이 없으면 서버가 `TokenGenerator`로 불투명 토큰을 발급하고 게스트 카트(`buyer_id=null`, `guest_token`)를 생성해 응답 `guestToken`으로 반환한다.
 3. 이후 요청은 같은 토큰의 최신 활성 카트를 재사용한다.
 
-### 주문 흐름 (order 도메인, C-1)
+### 주문 흐름 (order 도메인, C-1 + C-2 토스 연동)
 
 1. 구매자가 장바구니 주문(`POST /api/buyers/{buyerId}/orders`, body `addressId`) 또는 바로 주문(`POST .../orders/direct`, body `productId`+`addressId`)을 요청한다.
 2. 서버는 buyer 존재·활성을 확인하고(아니면 404), 주문 대상 상품(장바구니 항목 전체 또는 단일 상품)을 모은다. 장바구니가 비었으면 `400`.
 3. 각 상품이 `ACTIVE` 가용 상태가 아니면 `400`. 동일 상품이 다른 `PENDING`/`PAID` 주문에 이미 잡혀 있으면 `409 Conflict`(`order_items ⋈ orders` 네이티브 점유 검사).
 4. 선택한 본인 배송지(`AddressService.get(BUYER, ...)`)를 주문에 스냅샷 복사한다(미존재/타인 소유 시 404). 각 상품을 `ACTIVE→RESERVED`로 전이하고, `tossOrderId` 발급·`totalAmount` 서버 계산·`reservationExpiresAt = now+20분`으로 `PENDING` 주문과 `OrderItem`(상품 스냅샷)을 저장한다. 장바구니 주문은 성공 시 카트를 비운다.
-5. 결제 승인(`POST .../orders/{orderId}/payments/confirm`, body `paymentKey`+`amount`)은 C-1에서 내부 전이다: 금액 불일치 `400`, 예약 만료 시 `EXPIRED` 처리 후 `409`, 이미 `PAID`면 멱등. 검증 통과 시 `PENDING→PAID` + 상품 `RESERVED→SOLD_OUT` + `paidAt` 기록.
-6. 목록(`GET .../orders`, 최신순·항목 IN 배치)·상세(`GET .../orders/{orderId}`)·취소(`POST .../orders/{orderId}/cancel`)를 제공한다. 취소는 `PENDING→CANCELED`(상품 해제) 또는 `PAID→REFUNDED`(상품 `SOLD_OUT→ACTIVE` 복구), 종결 상태면 `409`.
+5. 결제 승인(`POST .../orders/{orderId}/payments/confirm`, body `paymentKey`+`amount`)은 C-2에서 토스 실연동이다(ADR-004): 예약 만료면 토스 호출 전 `EXPIRED` 처리 후 `410 Gone`, 이미 `PAID`면 토스 **무호출** 멱등, `PENDING` 아니면 `409`, 요청 `amount != totalAmount`면 토스 호출 전 `400`. 사전 검증 통과 시 `TossPaymentClient.confirm`(`POST /v1/payments/confirm`)을 동기 호출해 성공(status `DONE`)하고 응답 `amount`도 `totalAmount`와 일치(금액 3자 일치)한 경우에만 `PENDING→PAID` + 상품 `RESERVED→SOLD_OUT` + `paidAt` 기록. 토스 실패·응답 금액 불일치는 `400`(`TossPaymentException`)으로 거부하고 미전이.
+6. 목록(`GET .../orders`, 최신순·항목 IN 배치)·상세(`GET .../orders/{orderId}`)·취소(`POST .../orders/{orderId}/cancel`)를 제공한다. 취소는 `PENDING→CANCELED`(토스 무호출, 상품 해제) 또는 `PAID→REFUNDED`(`TossPaymentClient.cancel`(`POST /v1/payments/{paymentKey}/cancel`)을 먼저 호출해 성공 시에만 상품 `SOLD_OUT→ACTIVE` 복구, 실패 시 `400` 미전이), 종결 상태면 `409`.
 7. **lazy 만료**: 주문 접근(목록/상세/취소/결제) 진입 시 `PENDING`이고 `now > reservationExpiresAt`인 주문을 `EXPIRED`로 전이하고 상품 예약을 해제한다(별도 스케줄러 없음, cart 만료 패턴 차용).
-8. 도메인 경계: order → product/cart/auth는 각 도메인의 **공개 서비스 메서드 동기 호출**로만 연결되며(엔티티 import 금지), 상품 전이는 주문 트랜잭션에 합류해 원자적으로 커밋/롤백된다. 토스 결제 실연동·환불 API는 C-2.
+8. 도메인 경계: order → product/cart/auth는 각 도메인의 **공개 서비스 메서드 동기 호출**로만 연결되며(엔티티 import 금지), 상품 전이는 주문 트랜잭션에 합류해 원자적으로 커밋/롤백된다. 외부 PG(토스)는 order 내부의 **`TossPaymentClient`(Spring `RestClient`) 단일 진입점**으로만 호출하고, 토스 응답/에러는 `TossPaymentException`(order 예외)으로 매핑해 토스 타입이 타 도메인으로 새지 않게 한다(ADR-004).
 
 ### 회원 전환 시 카트 병합 흐름 (cart ↔ auth 이벤트)
 
