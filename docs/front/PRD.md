@@ -30,7 +30,7 @@
 - 레이아웃: 상단 좌우 2단 — 왼쪽 **이미지 갤러리**(메인+썸네일을 한 배열로 합쳐 좌우 화살표/썸네일로 전환), 오른쪽 **구매 카드**(상품명·작가·가격·상태 배지·태그·바로구매·담기). 하단 스크롤 섹션: 상세 이미지 → 상세 설명 → 분류 표(높이·너비·형태·재질·태그).
 - 상태 배지/버튼: `ACTIVE`만 구매 가능, `RESERVED`는 "예약 중", `IMAGE_PENDING`/`IMAGE_FAILED`는 "판매 준비 중"으로 담기/바로구매를 비활성화한다.
 - **담기**: 로그인 회원(비판매자)은 회원 카트, 비로그인은 게스트 카트(`POST /api/guest/carts`, `Guest-Token`)로 담는다. 판매자 계정은 구매할 수 없다.
-- **바로 구매하기**: 담기 성공 후 `/cart`로 이동한다(실제 주문/결제는 후속 범위).
+- **바로 구매하기**: `/checkout?productId={id}`로 이동해 단일 상품을 바로 주문한다. **담기**(카트 경유)는 `/cart`에서 "주문하기"로 `/checkout`(카트 항목 전체)로 이어진다.
 
 ### 상품 등록 (판매자)
 - `/products/new`에서 이미지 Presigned URL 발급 → 스토리지 직접 `PUT` 업로드 → temp image key로 `POST /api/products` 호출 순서로 등록한다.
@@ -40,9 +40,9 @@
 - 홈 상품 카드의 **담기** 버튼으로 상품을 장바구니에 담는다. 담기는 `cartId=0`(현재 활성 장바구니)으로 `POST /api/buyers/{buyerId}/carts/0`을 호출한다. 담기 버튼은 로그인한 비판매자에게만 노출한다.
 - 비회원(게스트)은 상품 상세 페이지에서 담을 수 있으며, 게스트 카트(`/api/guest/carts`, `Guest-Token`)로 동작한다. 게스트 토큰은 첫 담기 응답에서 발급받아 `localStorage`에 저장하고 이후 요청 헤더로 전달한다.
 - `/cart`는 로그인 회원이면 `GET /api/buyers/{buyerId}/carts/0`, 게스트 토큰 보유 시 `GET /api/guest/carts`로 현재 장바구니를 조회한다. 카트 응답에는 `productId`만 있으므로 각 항목을 `GET /api/products/{id}`로 보강해 이름·가격·이미지를 표시한다.
-- 예약 락 만료(20분)까지 남은 시간을 카운트다운으로 보여주고, 만료되면 장바구니를 재조회한다.
-- 개별 상품 삭제(`DELETE .../products/{productId}`)와 전체 비우기(`DELETE .../carts/{cartId}`, 확인 다이얼로그)를 제공한다.
-- 담기 충돌(409, 다른 장바구니 예약 중)·담을 수 없는 상태(400)·미존재(404)는 `apiRequest`의 안내(alert)로 처리한다. 상세 규칙은 [`../cart/PRD.md`](../cart/PRD.md).
+- 담기는 더 이상 상품을 예약하지 않고 카트는 만료되지 않으므로(C-1), 예약 카운트다운/만료 재조회 UI는 두지 않는다. 상품 가용성은 상태 배지로 표시한다.
+- 개별 상품 삭제(`DELETE .../products/{productId}`)와 전체 비우기(`DELETE .../carts/{cartId}`, 확인 다이얼로그), 그리고 "주문하기"(→ `/checkout`)를 제공한다.
+- 담을 수 없는 상태(400)·미존재(404)는 `apiRequest`의 안내(alert)로 처리한다. 상세 규칙은 [`../cart/PRD.md`](../cart/PRD.md).
 
 ### 마이페이지 — 배송지 관리 (`/mypage/addresses`)
 - 로그인 회원(구매자/판매자 모두)이 자신의 배송지를 목록 조회·추가·수정·삭제하고 기본배송지를 지정한다.
@@ -50,6 +50,17 @@
 - 목록은 기본배송지를 맨 앞(기본 배지)에 두고 최신순으로 보여준다. 삭제는 확인 다이얼로그로 처리한다.
 - 필수 입력: 수령인·연락처·우편번호·도로명주소. 선택: 별칭·상세주소. 우편번호/도로명주소는 행정안전부 도로명주소 JS 팝업(juso.go.kr)으로 자동 채우고 상세주소만 직접 입력한다(승인키 `NEXT_PUBLIC_JUSO_CONFIRM_KEY`).
 - 백엔드 계약은 [`../auth/PRD.md`](../auth/PRD.md)의 배송지 엔드포인트·기본배송지 규칙을 따른다.
+
+### 체크아웃 / 주문 (`/checkout`, C-1)
+- 진입: 카트 "주문하기"(`/checkout`, 활성 카트 항목 전체) 또는 상품 상세 "바로 구매하기"(`/checkout?productId={id}`, 단일 상품).
+- 주문 항목(이름·가격·이미지)·금액을 표시하고, 저장된 본인 배송지(`GET /api/buyers/{buyerId}/addresses`)를 선택한다(기본배송지 기본 선택).
+- "결제하기"는 C-1에서 주문 생성(`POST /api/buyers/{buyerId}/orders` 또는 `/direct`, body `addressId`[+`productId`]) → 내부 결제 승인(`POST .../orders/{orderId}/payments/confirm`, `paymentKey`+`amount`)까지 호출해 `PAID`로 만든 뒤 결과로 이동한다. 토스 결제위젯 실연동·`successUrl`/`failUrl`은 C-2.
+- 오류 처리: 비가용 상품(400)·동일 상품 점유(409)·배송지 미존재(404)·금액 불일치(400)는 `apiRequest` 안내로 처리한다. 백엔드 계약은 [`../order/PRD.md`](../order/PRD.md).
+
+### 마이페이지 — 주문 내역 (`/mypage/orders`, C-1)
+- 로그인 구매자가 자신의 주문을 최신순으로 조회한다(`GET /api/buyers/{buyerId}/orders`, 항목 포함). 상세는 `GET .../orders/{orderId}`.
+- 주문 상태(`PENDING`/`PAID`/`CANCELED`/`REFUNDED`/`EXPIRED`)와 항목·배송지 스냅샷·금액을 표시한다.
+- 취소 버튼(`POST .../orders/{orderId}/cancel`): `PENDING`→취소, `PAID`→환불(C-1은 상태 전이까지). 종결 상태(409)는 안내로 처리한다.
 
 ### 블로그
 - `/blog` 목록, `/blog/[postId]` 상세를 제공한다.
@@ -63,7 +74,7 @@
 
 ## 범위와 제약
 
-- 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 마이페이지 배송지 관리, 블로그 목록/상세, Google callback, (작업 중) chat.
+- 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 체크아웃/주문(`/checkout`), 마이페이지 배송지 관리·주문 내역(`/mypage/orders`), 블로그 목록/상세, Google callback, (작업 중) chat.
 - 다크/라이트 모드 전환(`next-themes`)을 제공한다.
 - `API_BASE_URL`은 `NEXT_PUBLIC_API_BASE_URL`이 없으면 `http://localhost:8000`.
 - 빌드 검증은 `cd front && npm run build`. `next/font`의 Google Fonts 조회로 네트워크 차단 시 빌드가 실패할 수 있다.

@@ -15,7 +15,8 @@
 ## 상품 모델
 
 - `Product`(상태 `ProductStatus`), `ProductImage`(타입 `ProductImageType`), 태그 `Tag`와 연결 `ProductTag`.
-- `ProductStatus`: 예) `ACTIVE`, `RESERVED` 등. 장바구니 예약 시 `RESERVED`로 전이된다([`../cart/PRD.md`](../cart/PRD.md)).
+- `ProductStatus`: `IMAGE_PENDING`, `ACTIVE`, `RESERVED`, `SOLD_OUT`, `IMAGE_FAILED`. 주문 생성 시 `ACTIVE→RESERVED`로 예약되고, 결제 완료 시 `RESERVED→SOLD_OUT`, 취소/환불/만료 시 `→ACTIVE`로 복구된다([`../order/PRD.md`](../order/PRD.md)). 예약/판매 전이는 모두 주문 도메인이 `ProductService`의 예약 API를 통해 호출하며, 상태 머신은 product가 소유한다([`adr/ADR-002-productstatus.md`](adr/ADR-002-productstatus.md)).
+- 전이 메서드: `reserve()`(ACTIVE→RESERVED), `releaseReservation()`(RESERVED→ACTIVE, 멱등), `sell()`(RESERVED→SOLD_OUT), `restoreFromSold()`(SOLD_OUT→ACTIVE, 멱등). 잘못된 전이는 `IllegalStateException`(단, 멱등 복구 메서드는 조건 불충족 시 무동작).
 - 저장소: 단순 CRUD는 Spring Data JPA(`ProductRepository`, `ProductImageRepository`, `TagRepository`, `ProductTagRepository`), 커스텀 목록 조회는 로우 쿼리(Native SQL)로 작성한다. 기존 `ProductRepositoryImpl`/`ProductQueryRepositoryImpl`의 QueryDSL 구현은 로우 쿼리로 마이그레이션 대상([`../_global/adr/ADR-001-postgresql.md`](../_global/adr/ADR-001-postgresql.md)).
 
 ## 핵심 기능 (엔드포인트)
@@ -66,8 +67,12 @@
 | PROD-AC-08 | 이미지 이동이 실패하면 상품을 `IMAGE_FAILED`로 표시하고 복구 API로 재시도할 수 있다 | `ProductServiceTest` |
 | PROD-AC-09 | 이동/복구 대상 key가 `temp/products/` 접두사가 아니면 `400`을 반환한다 | `ProductServiceTest` |
 | PROD-AC-10 | 등록 트랜잭션이 롤백되면 업로드된 temp 객체를 정리한다 | `ProductServiceTest` |
-| PROD-AC-11 | 단건 조회는 상태와 무관하게 상품을 반환하며(예: 장바구니에 담긴 `RESERVED`), 이미지·태그·판매자 nickname을 포함한다 | `ProductServiceTest` |
+| PROD-AC-11 | 단건 조회는 상태와 무관하게 상품을 반환하며(예: 주문에 예약된 `RESERVED`), 이미지·태그·판매자 nickname을 포함한다 | `ProductServiceTest` |
 | PROD-AC-12 | 존재하지 않는 상품을 단건 조회하면 `404`를 반환한다 | `ProductServiceTest` |
+| PRODUCT-AC-13 | `RESERVED` 상품에 `sell()`을 호출하면 `SOLD_OUT`으로 전이한다(결제 완료 연동) | `ProductServiceTest` |
+| PRODUCT-AC-14 | `RESERVED`가 아닌(예: `ACTIVE`/`SOLD_OUT`) 상품에 `sell()`을 호출하면 `IllegalStateException`을 던지고 상태를 바꾸지 않는다 | `ProductServiceTest` |
+| PRODUCT-AC-15 | `SOLD_OUT` 상품에 `restoreFromSold()`를 호출하면 `ACTIVE`로 복구한다(환불 연동) | `ProductServiceTest` |
+| PRODUCT-AC-16 | `SOLD_OUT`이 아닌 상품에 `restoreFromSold()`를 호출하면 상태를 바꾸지 않는다(멱등, 무동작) | `ProductServiceTest` |
 
 ## 비기능 요구사항
 

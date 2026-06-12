@@ -6,8 +6,6 @@ import com.woobeee.artmarketplace.cart.entity.CartStatus;
 import com.woobeee.artmarketplace.cart.event.MemberAuthenticatedEvent;
 import com.woobeee.artmarketplace.cart.repository.CartProductRepository;
 import com.woobeee.artmarketplace.cart.repository.CartRepository;
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -26,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CartMergeService {
-    private static final Duration CART_LOCK_DURATION = Duration.ofMinutes(20);
-
     private final CartRepository cartRepository;
     private final CartProductRepository cartProductRepository;
 
@@ -41,8 +37,6 @@ public class CartMergeService {
         if (buyerId == null || guestToken == null || guestToken.isBlank()) {
             return;
         }
-
-        LocalDateTime now = LocalDateTime.now();
 
         // (a) 토큰으로 게스트 활성 카트 로드. 없거나 비었으면 no-op.
         Optional<Cart> guestCartOptional =
@@ -75,7 +69,7 @@ public class CartMergeService {
 
         for (CartProduct guestProduct : guestProducts) {
             if (existingProductIds.contains(guestProduct.getProductId())) {
-                // 회원 카트에 이미 동일 상품이 있으면 게스트 중복 행 제거(상품은 계속 RESERVED 유지).
+                // 회원 카트에 이미 동일 상품이 있으면 게스트 중복 행 제거(상품 상태는 변경하지 않음).
                 cartProductRepository.delete(guestProduct);
             } else {
                 guestProduct.assignToBuyerAndCart(buyerId, memberCart.getId());
@@ -83,7 +77,7 @@ public class CartMergeService {
             }
         }
 
-        guestCart.expire();
-        memberCart.extendLock(now.plus(CART_LOCK_DURATION));
+        guestCart.delete();
+        memberCart.touch();
     }
 }

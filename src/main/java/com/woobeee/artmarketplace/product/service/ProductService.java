@@ -19,6 +19,7 @@ import com.woobeee.artmarketplace.product.repository.ProductImageRepository;
 import com.woobeee.artmarketplace.product.repository.ProductRepository;
 import com.woobeee.artmarketplace.product.repository.ProductTagRepository;
 import com.woobeee.artmarketplace.product.repository.TagRepository;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -206,6 +207,72 @@ public class ProductService {
     public void markProductImageFailed(Long productId) {
         productRepository.findById(productId)
                 .ifPresent(Product::markImageFailed);
+    }
+
+    // ----------------------------------------------------------------------
+    // 주문(order) 도메인용 예약/판매/복구 공개 API.
+    // order 패키지는 Product 엔티티를 직접 import 하지 않고 이 메서드들로만 상태 전이를 수행한다.
+    // 호출 트랜잭션에 합류해(전파 기본) 주문 트랜잭션과 원자적으로 롤백된다.
+    // ----------------------------------------------------------------------
+
+    /**
+     * 주문 시 ACTIVE 상품의 가격을 조회하면서 가용성을 검증한다.
+     * ACTIVE가 아니면 400, 미존재면 404.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal getActivePriceForOrder(Long productId) {
+        Product product = getProductOrThrow(productId);
+        if (!product.isAvailableForCart()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product is not available");
+        }
+        return product.getPrice();
+    }
+
+    /**
+     * 주문 항목 스냅샷용 상품명을 조회한다.
+     */
+    @Transactional(readOnly = true)
+    public String getProductName(Long productId) {
+        return getProductOrThrow(productId).getName();
+    }
+
+    /**
+     * 주문 생성 시 ACTIVE → RESERVED 예약.
+     */
+    @Transactional
+    public void reserveForOrder(Long productId) {
+        getProductOrThrow(productId).reserve();
+    }
+
+    /**
+     * 결제 성공 시 RESERVED → SOLD_OUT.
+     */
+    @Transactional
+    public void sellForOrder(Long productId) {
+        getProductOrThrow(productId).sell();
+    }
+
+    /**
+     * 주문 취소/만료 시 RESERVED → ACTIVE (해제). 멱등.
+     */
+    @Transactional
+    public void releaseForOrder(Long productId) {
+        productRepository.findById(productId)
+                .ifPresent(Product::releaseReservation);
+    }
+
+    /**
+     * 환불 시 SOLD_OUT → ACTIVE 복구. 멱등.
+     */
+    @Transactional
+    public void restoreSoldForOrder(Long productId) {
+        productRepository.findById(productId)
+                .ifPresent(Product::restoreFromSold);
+    }
+
+    private Product getProductOrThrow(Long productId) {
+        return productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
     }
 
     private List<String> collectAndValidateTempFileKeys(String mainImageKey, List<String> detailImageKeys) {

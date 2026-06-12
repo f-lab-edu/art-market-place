@@ -1,7 +1,9 @@
 # ADR-001. 장바구니 담기는 상품 상태 + 장바구니 만료 시각으로 20분 예약 락을 구현한다
 
-- 상태: 적용
+- 상태: **대체됨(superseded)** — C-1(2026-06-12)에서 예약 락이 cart → order로 이전됨. [`../../order/adr/ADR-002-lockmigration.md`](../../order/adr/ADR-002-lockmigration.md) 참조.
 - 범위: cart
+
+> **갱신 주석(C-1)**: 아래 결정은 더 이상 유효하지 않다. 담기는 상품을 예약하지 않으며(`product.reserve()` 호출 제거), 카트는 만료되지 않는다(`expiresAt`/`extendLock`/`expireOldCarts`/`assertProductNotLockedByOtherCart` 제거). 상품 예약(20분)은 주문 생성 시점에 `order` 도메인이 수행한다. `cart.expires_at` 컬럼과 `CartStatus.EXPIRED`는 스키마 호환을 위해 물리적으로 남아 있으나 사용하지 않는다. 이전 경위·트레이드오프는 order ADR-002에 정리되어 있다. 이하 원문은 역사적 맥락으로 보존한다.
 
 ## 맥락
 

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, ChevronRight, Home, MapPin, ShoppingCart, User } from "lucide-react"
+import { ArrowLeft, ChevronRight, Home, MapPin, Package, ShoppingCart, User } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/use-auth"
@@ -14,6 +14,12 @@ interface HubLink {
 }
 
 const LINKS: HubLink[] = [
+  {
+    href: "/mypage/orders",
+    title: "주문 내역",
+    description: "주문/결제 내역과 배송 상태를 확인합니다.",
+    icon: Package,
+  },
   {
     href: "/mypage/addresses",
     title: "배송지 관리",

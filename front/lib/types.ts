@@ -225,6 +225,55 @@ export interface AddressUpdateRequest {
   isDefault?: boolean
 }
 
+// 주문(order) 도메인 — C-1
+// 백엔드 OrderResponse/OrderItemResponse (com.woobeee.artmarketplace.order.api.response) 기준.
+export type OrderStatus = "PENDING" | "PAID" | "CANCELED" | "REFUNDED" | "EXPIRED"
+
+export interface OrderItem {
+  id: number
+  productId: number
+  productName: string
+  price: number
+  quantity: number
+}
+
+export interface Order {
+  id: number
+  buyerId: number
+  status: OrderStatus
+  // 배송지 스냅샷
+  recipientName: string
+  phoneNumber: string
+  zipcode: string
+  address1: string
+  address2: string | null
+  totalAmount: number
+  tossOrderId: string
+  tossPaymentKey: string | null
+  reservationExpiresAt: string
+  paidAt: string | null
+  createdAt: string
+  updatedAt: string | null
+  items: OrderItem[]
+}
+
+// 장바구니 주문 생성 요청 (body: addressId)
+export interface CreateOrderRequest {
+  addressId: number
+}
+
+// 바로 주문 생성 요청 (body: productId, addressId)
+export interface DirectOrderRequest {
+  productId: number
+  addressId: number
+}
+
+// 결제 승인 요청 (C-1: 내부 전이. paymentKey 임의 문자열, amount는 totalAmount)
+export interface PaymentConfirmRequest {
+  paymentKey: string
+  amount: number
+}
+
 export type CartStatus = "ACTIVE" | "EXPIRED" | "DELETED"
 
 export interface CartProductSummary {

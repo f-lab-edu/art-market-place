@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ArrowLeft, Clock, Home, Loader2, ShoppingCart, Trash2 } from "lucide-react"
+import { ArrowLeft, Clock, CreditCard, Home, Loader2, ShoppingCart, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -37,6 +38,7 @@ const isLiveCart = (cart: CartResponse | null) =>
   !!cart && cart.status === "ACTIVE" && (cart.cartId ?? 0) > 0 && cart.products.length > 0
 
 export default function CartPage() {
+  const router = useRouter()
   const { loading: authLoading, isAuthenticated, memberId } = useAuth()
   // 회원이 아니면(memberId 없음) 게스트 토큰이 있을 때만 게스트 카트로 동작한다.
   const [isGuest, setIsGuest] = useState(false)
@@ -271,7 +273,7 @@ export default function CartPage() {
               <span className="text-base font-semibold">{formatPrice(totalPrice)}</span>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" disabled={isClearing || !isLiveCart(cart)}>
@@ -296,6 +298,25 @@ export default function CartPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+
+              {/* 주문하기: 주문은 회원(buyer) 전용이므로 게스트는 로그인으로 유도한다. */}
+              {memberId == null ? (
+                <Button asChild className="sm:min-w-[160px]">
+                  <Link href="/login">
+                    <CreditCard className="h-4 w-4" />
+                    로그인하고 주문
+                  </Link>
+                </Button>
+              ) : (
+                <Button
+                  className="sm:min-w-[160px]"
+                  disabled={!isLiveCart(cart)}
+                  onClick={() => router.push("/checkout")}
+                >
+                  <CreditCard className="h-4 w-4" />
+                  주문하기
+                </Button>
+              )}
             </div>
           </div>
         )}

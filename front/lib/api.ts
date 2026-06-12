@@ -10,6 +10,10 @@ import {
     GetPostResponse,
     GetPostsResponse,
     GoogleAuthorizationResponse,
+    Order,
+    CreateOrderRequest,
+    DirectOrderRequest,
+    PaymentConfirmRequest,
     PresignedUploadResponse,
     PostCommentRequest,
     ProductCreateRequest,
@@ -675,6 +679,103 @@ export const addressAPI = {
         const apiResponse: ApiResponse<Address> = await response.json()
         if (!isApiSuccessful(apiResponse)) {
             throw new Error(apiResponse.header.message || "기본 배송지를 지정하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+}
+
+// 주문(order) API — buyer 전용, base: /api/buyers/{buyerId}/orders
+// cartAPI/addressAPI와 동일한 ApiResponse 래핑·에러 처리 패턴을 따른다.
+export const orderAPI = {
+    // 장바구니 주문 생성 (현재 활성 카트 항목 전체, 성공 시 카트 비움)
+    createFromCart: async (buyerId: number, addressId: number): Promise<Order> => {
+        const request: CreateOrderRequest = { addressId }
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders`, {
+            method: "POST",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<Order> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "주문을 생성하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    // 바로 주문 생성 (단일 상품, 카트 미접촉)
+    createDirect: async (buyerId: number, productId: number, addressId: number): Promise<Order> => {
+        const request: DirectOrderRequest = { productId, addressId }
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders/direct`, {
+            method: "POST",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<Order> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "주문을 생성하지 못했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    // 결제 승인 (C-1: 내부 전이 mock. C-2에서 토스 결제위젯 confirm으로 교체 예정)
+    confirmPayment: async (
+        buyerId: number,
+        orderId: number,
+        request: PaymentConfirmRequest
+    ): Promise<Order> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders/${orderId}/payments/confirm`, {
+            method: "POST",
+            body: JSON.stringify(request),
+        })
+
+        const apiResponse: ApiResponse<Order> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "결제 승인에 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    // 주문 목록 (최신순, 항목 포함)
+    list: async (buyerId: number): Promise<Order[]> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<Order[]> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "주문 내역을 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    // 주문 상세 (lazy 만료 반영)
+    get: async (buyerId: number, orderId: number): Promise<Order> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders/${orderId}`, {
+            method: "GET",
+        })
+
+        const apiResponse: ApiResponse<Order> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "주문을 가져오는데 실패했습니다.")
+        }
+
+        return apiResponse.data
+    },
+
+    // 주문 취소 (PENDING→CANCELED / PAID→REFUNDED)
+    cancel: async (buyerId: number, orderId: number): Promise<Order> => {
+        const response = await apiRequest(`/api/buyers/${buyerId}/orders/${orderId}/cancel`, {
+            method: "POST",
+        })
+
+        const apiResponse: ApiResponse<Order> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "주문을 취소하지 못했습니다.")
         }
 
         return apiResponse.data

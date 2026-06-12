@@ -128,6 +128,19 @@ public class Product {
         }
     }
 
+    public void sell() {
+        if (!active || status != ProductStatus.RESERVED) {
+            throw new IllegalStateException("Only reserved products can be marked sold out");
+        }
+        this.status = ProductStatus.SOLD_OUT;
+    }
+
+    public void restoreFromSold() {
+        if (active && status == ProductStatus.SOLD_OUT) {
+            this.status = ProductStatus.ACTIVE;
+        }
+    }
+
     public boolean isAvailableForCart() {
         return active && status == ProductStatus.ACTIVE;
     }

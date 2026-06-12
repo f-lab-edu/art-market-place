@@ -39,15 +39,26 @@ art-market-place
 
 ### `cart`
 
-구매자(회원) 및 게스트(비회원) 장바구니, 장바구니 상품 추가/삭제, 상품 단위 임시 락을 담당한다.
+구매자(회원) 및 게스트(비회원) 장바구니, 장바구니 상품 추가/삭제를 담당한다. **담기는 상품을 예약하지 않으며 카트는 만료 없는 보관소다**(C-1에서 예약 락을 order로 이전).
 
 - Controller: `CartController`(회원 `/api/buyers/{buyerId}/carts/{cartId}`), `GuestCartController`(게스트 `/api/guest/carts`, `Guest-Token` 헤더)
 - Service: `CartService`(소유자 추상화 `CartOwner` = `BuyerOwner`|`GuestOwner` 기준 동작), `CartMergeService`(회원 전환 시 병합)
 - Repository: `CartRepository`, `CartProductRepository`
-- Entity: `Cart`(`buyerId` nullable + `guestToken`), `CartProduct`(`buyerId` nullable), `CartStatus`
+- Entity: `Cart`(`buyerId` nullable + `guestToken`, `expires_at`는 미사용·스키마 호환용), `CartProduct`(`buyerId` nullable), `CartStatus`(`ACTIVE`/`DELETED` 사용, `EXPIRED` 미사용)
 - Event: `MemberAuthenticatedEvent{buyerId, guestToken}`(cart 소유) — auth가 발행, `CartMergeService`가 수신
-- Reservation: 장바구니 추가 성공 시 상품 상태를 `RESERVED`로 바꾸고, 활성 장바구니의 `expiresAt`을 기준으로 20분 예약을 관리한다. 회원/게스트 동일.
-- 상세: `docs/cart/adr/ADR-001-usercart.md`(예약 락), `docs/cart/adr/ADR-002-guestcart.md`(게스트 소유 모델·병합·이벤트).
+- 담기: `cart_product` 행을 생성만 하고 상품 상태는 바꾸지 않는다(예약 없음). 활성 카트는 `status=ACTIVE`만으로 결정한다. 상품 예약(20분)은 order 도메인이 수행한다.
+- 상세: `docs/cart/adr/ADR-001-usercart.md`(예약 락 — **order로 이전됨**), `docs/cart/adr/ADR-002-guestcart.md`(게스트 소유 모델·병합·이벤트).
+
+### `order`
+
+구매자의 주문 생성(장바구니/바로주문 2경로), 결제 내부 상태 전이, 주문 내역 조회, 취소(환불 포함)와 **주문 시점 상품 예약 락(20분)**을 담당한다.
+
+- Controller: `OrderController`(`/api/buyers/{buyerId}/orders`)
+- Service: `OrderService`(생성/결제확인/목록/상세/취소/lazy 만료)
+- Repository: `OrderRepository`, `OrderItemRepository`. 목록/상세 조인은 네이티브 SQL(IN 배치, N+1 없음), 소유자 단건은 JPA 파생 메서드. 동일 상품 점유 검사는 `order_items ⋈ orders WHERE status IN (PENDING, PAID)` 네이티브 쿼리.
+- Entity: `Order`(배송지 5컬럼 스냅샷 + `total_amount` + `toss_order_id` UNIQUE + `reservation_expires_at`), `OrderItem`(상품 스냅샷 `product_name`/`price`, `quantity=1`), `OrderStatus`(`PENDING`/`PAID`/`CANCELED`/`REFUNDED`/`EXPIRED`)
+- 도메인 경계: order → {product, cart, auth} 단방향. 타 도메인 엔티티 import 없이 `ProductService`/`CartService`/`AddressService` 공개 메서드와 `BuyerRepository`만 동기 호출(설계상 신규 ApplicationEvent 없음). 상품 전이는 호출 트랜잭션에 합류해 주문과 원자적으로 커밋/롤백.
+- 상세: `docs/order/adr/ADR-001-orderstatemachine.md`(상태 머신), `docs/order/adr/ADR-002-lockmigration.md`(cart→order 락 이전), `docs/order/adr/ADR-003-domainboundary.md`(도메인 경계·동기 호출).
 
 ### `blog`
 
@@ -97,7 +108,7 @@ art-market-place
 2. `BuyerAddressController`/`SellerAddressController`는 경로(`ownerType`)만 다른 얇은 래퍼로, 공통 `AddressService`에 `ownerType=BUYER`/`SELLER`를 고정 위임한다. 소유자는 `(ownerId Long, ownerType BUYER|SELLER)` 복합으로 식별한다.
 3. 목록 조회는 소유자 필터 + 기본배송지 우선·최신순 정렬을 단일 네이티브 SQL로 처리한다(루프 단건 조회 없이 N+1 없음). 소유자 일치 단건/존재 확인은 JPA 파생 메서드를 쓴다.
 4. 기본배송지 불변식은 동일 트랜잭션에서 유지한다: 첫 배송지는 자동 기본, 새 기본 지정 시 기존 기본 해제(회원당 정확히 1개), 기본 삭제 시 남은 것 중 가장 최근 것을 기본으로 승격한다.
-5. 다른 회원 소유 또는 미존재 `addressId` 접근은 `ResponseStatusException(404)`로 거절하고 `AuthRestControllerAdvice`가 일관된 응답으로 매핑한다. 도메인 경계: auth 내부에서 완결하며 product/cart/blog로의 신규 의존은 없다(주문에서 기본배송지 소비는 범위 외).
+5. 다른 회원 소유 또는 미존재 `addressId` 접근은 `ResponseStatusException(404)`로 거절하고 `AuthRestControllerAdvice`가 일관된 응답으로 매핑한다. 도메인 경계: auth 내부에서 완결하며 auth → 타 도메인 신규 의존은 없다. 주문(order)이 체크아웃 시 본인 배송지를 `AddressService.get(BUYER, ...)`로 조회해 스냅샷 복사하므로 의존 방향은 order → auth 단방향이다.
 
 ### 상품 이미지 흐름
 
@@ -116,22 +127,30 @@ art-market-place
 5. 상품 이미지, 태그, 판매자 nickname을 batch 조회해 목록 응답으로 조합한다.
 6. 이미지 object key는 보관용으로 유지하고, 브라우저 렌더링에는 S3/MinIO presigned download URL을 내려준다.
 
-### 장바구니 흐름
+### 장바구니 흐름 (C-1 이후: 예약 없는 보관소)
 
 1. 클라이언트가 `POST /api/buyers/{buyerId}/carts/{cartId}`와 `productId`로 장바구니 상품 추가를 요청한다.
-2. `cartId`가 `0`이면 구매자의 활성 장바구니를 재사용하거나 새 장바구니를 생성한다.
-3. 서버는 구매자와 활성 상품 존재 여부를 확인한다.
-4. 동일 상품이 다른 활성 장바구니에 있고 해당 장바구니 `expiresAt`이 현재 시각 이후이면 `409 Conflict`로 거절한다.
-5. 추가 또는 조회에 성공한 활성 장바구니는 `expiresAt`을 현재 시각 기준 20분 뒤로 연장한다.
-6. 상품 추가 성공 시 `products.status`를 `RESERVED`로 바꿔 재고 1개 상품을 다른 사용자가 구매하지 못하게 한다.
-7. 장바구니 또는 장바구니 상품 삭제 시 관련 `cart_product` 행을 삭제하고 상품 상태를 `ACTIVE`로 복구한다.
-8. 만료된 장바구니는 `EXPIRED`로 바꾸고 담긴 `RESERVED` 상품을 `ACTIVE`로 복구한다.
+2. `cartId`가 `0`이면 구매자의 활성(`status=ACTIVE`) 장바구니를 재사용하거나 새 장바구니를 생성한다.
+3. 서버는 구매자 존재·활성 여부를 확인한다. **담기는 상품 상태를 바꾸지 않으며(예약 없음), 가용성/동시 점유 검증은 하지 않는다**(주문 시점으로 이전).
+4. 추가 성공 시 `cart_product` 행만 생성한다. 카트는 만료되지 않으며 `expiresAt` 연장/만료 청소가 없다.
+5. 장바구니 삭제 시 상태를 `DELETED`로 바꾸고 담긴 항목을 제거한다(상품 상태 불변). 장바구니 상품 삭제 시 해당 `cart_product`만 제거한다(상품 상태 불변).
 
 ### 게스트 장바구니 흐름
 
-1. 비회원은 `/api/guest/carts`(`Guest-Token` 헤더)로 장바구니를 사용한다. 서비스는 `CartOwner`(`GuestOwner`) 기준으로 회원과 동일한 락/만료/충돌 로직을 공유한다.
+1. 비회원은 `/api/guest/carts`(`Guest-Token` 헤더)로 장바구니를 사용한다. 서비스는 `CartOwner`(`GuestOwner`) 기준으로 회원과 동일한 담기/조회 로직을 공유한다(예약·락 없음).
 2. 첫 담기에서 `Guest-Token`이 없으면 서버가 `TokenGenerator`로 불투명 토큰을 발급하고 게스트 카트(`buyer_id=null`, `guest_token`)를 생성해 응답 `guestToken`으로 반환한다.
-3. 이후 요청은 같은 토큰의 최신 활성 카트를 재사용한다. 락 충돌 판정은 `cartId` 기준이라 회원/게스트 카트를 가리지 않는다.
+3. 이후 요청은 같은 토큰의 최신 활성 카트를 재사용한다.
+
+### 주문 흐름 (order 도메인, C-1)
+
+1. 구매자가 장바구니 주문(`POST /api/buyers/{buyerId}/orders`, body `addressId`) 또는 바로 주문(`POST .../orders/direct`, body `productId`+`addressId`)을 요청한다.
+2. 서버는 buyer 존재·활성을 확인하고(아니면 404), 주문 대상 상품(장바구니 항목 전체 또는 단일 상품)을 모은다. 장바구니가 비었으면 `400`.
+3. 각 상품이 `ACTIVE` 가용 상태가 아니면 `400`. 동일 상품이 다른 `PENDING`/`PAID` 주문에 이미 잡혀 있으면 `409 Conflict`(`order_items ⋈ orders` 네이티브 점유 검사).
+4. 선택한 본인 배송지(`AddressService.get(BUYER, ...)`)를 주문에 스냅샷 복사한다(미존재/타인 소유 시 404). 각 상품을 `ACTIVE→RESERVED`로 전이하고, `tossOrderId` 발급·`totalAmount` 서버 계산·`reservationExpiresAt = now+20분`으로 `PENDING` 주문과 `OrderItem`(상품 스냅샷)을 저장한다. 장바구니 주문은 성공 시 카트를 비운다.
+5. 결제 승인(`POST .../orders/{orderId}/payments/confirm`, body `paymentKey`+`amount`)은 C-1에서 내부 전이다: 금액 불일치 `400`, 예약 만료 시 `EXPIRED` 처리 후 `409`, 이미 `PAID`면 멱등. 검증 통과 시 `PENDING→PAID` + 상품 `RESERVED→SOLD_OUT` + `paidAt` 기록.
+6. 목록(`GET .../orders`, 최신순·항목 IN 배치)·상세(`GET .../orders/{orderId}`)·취소(`POST .../orders/{orderId}/cancel`)를 제공한다. 취소는 `PENDING→CANCELED`(상품 해제) 또는 `PAID→REFUNDED`(상품 `SOLD_OUT→ACTIVE` 복구), 종결 상태면 `409`.
+7. **lazy 만료**: 주문 접근(목록/상세/취소/결제) 진입 시 `PENDING`이고 `now > reservationExpiresAt`인 주문을 `EXPIRED`로 전이하고 상품 예약을 해제한다(별도 스케줄러 없음, cart 만료 패턴 차용).
+8. 도메인 경계: order → product/cart/auth는 각 도메인의 **공개 서비스 메서드 동기 호출**로만 연결되며(엔티티 import 금지), 상품 전이는 주문 트랜잭션에 합류해 원자적으로 커밋/롤백된다. 토스 결제 실연동·환불 API는 C-2.
 
 ### 회원 전환 시 카트 병합 흐름 (cart ↔ auth 이벤트)
 

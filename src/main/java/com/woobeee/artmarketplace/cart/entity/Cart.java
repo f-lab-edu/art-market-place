@@ -63,23 +63,27 @@ public class Cart {
         this.updatedAt = updatedAt;
     }
 
-    public static Cart create(Long buyerId, LocalDateTime expiresAt) {
+    // 카트는 만료 없는 보관소다. expiresAt 컬럼은 스키마 호환을 위해 유지하되 만료 판단에 쓰지 않으며,
+    // NOT NULL 제약을 만족시키기 위해 생성 시 먼 미래 값으로 채운다.
+    private static final LocalDateTime NON_EXPIRING = LocalDateTime.of(9999, 12, 31, 0, 0);
+
+    public static Cart create(Long buyerId) {
         LocalDateTime now = LocalDateTime.now();
         return Cart.builder()
                 .buyerId(buyerId)
                 .status(CartStatus.ACTIVE)
-                .expiresAt(expiresAt)
+                .expiresAt(NON_EXPIRING)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
     }
 
-    public static Cart createForGuest(String guestToken, LocalDateTime expiresAt) {
+    public static Cart createForGuest(String guestToken) {
         LocalDateTime now = LocalDateTime.now();
         return Cart.builder()
                 .guestToken(guestToken)
                 .status(CartStatus.ACTIVE)
-                .expiresAt(expiresAt)
+                .expiresAt(NON_EXPIRING)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
@@ -94,13 +98,7 @@ public class Cart {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public boolean isActiveAt(LocalDateTime now) {
-        return status == CartStatus.ACTIVE && expiresAt.isAfter(now);
-    }
-
-    public void extendLock(LocalDateTime expiresAt) {
-        this.status = CartStatus.ACTIVE;
-        this.expiresAt = expiresAt;
+    public void touch() {
         this.updatedAt = LocalDateTime.now();
     }
 

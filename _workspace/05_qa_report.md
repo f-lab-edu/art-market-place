@@ -1,125 +1,149 @@
-# 05 — qa-verifier 최종 검증 리포트 (회원 배송지 관리, auth 도메인)
+# 05 — qa-verifier 최종 검증 리포트: 주문 C-1
 
-- 날짜: 2026-06-12
-- 담당: qa-verifier
-- 대상: 회원 배송지 관리(B) — auth 도메인 백엔드 + 프론트(`/mypage/addresses`)
-- 입력: `_workspace/02~04_*.md`, 실제 소스/테스트/문서, front `addressAPI`/`Address` 타입/페이지
-- 이전 리포트: 없음(최초 실행) → 회귀 비교 대상 없음
-
-## 환경 사실 (결론 해석에 필수)
-
-| 항목 | 상태 |
-| --- | --- |
-| JDK | 로컬에 17·21만 존재. **JDK 25 부재**. `pom`은 `release=25` → 표준 `./mvnw test` 컴파일 불가. |
-| 컴파일/테스트 실행 | `-Dmaven.compiler.release=21 -Dsource=21 -Dtarget=21` 오버라이드로 best-effort 수행(JDK 21). |
-| 포트 9432 | 컨테이너 점유 중이나 **프로젝트 DB가 아님**. 떠 있는 건 `management-postgres`(타 프로젝트). |
-| `market` DB / `root` 계정 | **사용 불가**. `PGPASSWORD=123456789 psql -h localhost -p 9432 -U root -d market` → `FATAL: password authentication failed for user "root"`. docker exec psql도 role `root`/`postgres`/`market` 모두 부재. |
-| 프로젝트 기대 컨테이너 | `.docker-compose/docker-compose.yml`의 `market-db`(postgres:18, root/123456789/market). **미기동** — 9432가 타 컨테이너에 점유되어 충돌. |
-| 조치 판단 | 타 프로젝트 컨테이너 중지/포트 재매핑은 파괴적 → **사용자 승인 없이 미수행**. DB 의존 테스트는 SKIP 처리. |
+대상 변경: cart 락 마이그레이션(S2) + product sell/restore(S1) + 신규 order 도메인(S3~S8) + 프론트(orderAPI, /checkout, /mypage/orders).
+참고: `_workspace/02_implementer_changes.md`, `03_test-author_coverage.md`, `04_schema-doc_changes.md`.
+검증일: 2026-06-12.
 
 ---
 
-## 단계별 결과
+## 0. 환경 사전 점검 (정직성)
 
-### 1. 프론트 게이트 — PASS
+- **JDK 25 부재**: 로컬에 17/21만 설치(`temurin-21.0.6`, `jdk-21.0.2`, `temurin-17.0.14`). pom `maven.compiler.release=25`. 표준 빌드 불가 → 과제 지시대로 `-Dmaven.compiler.release=21 -Dmaven.compiler.source=21 -Dmaven.compiler.target=21` 오버라이드 best-effort.
+- **DB(PostgreSQL :9432) 미가용 → SchemaValidationTest/풀컨텍스트 SKIP 사유**:
+  - 포트 9432는 열려 있으나 점유 컨테이너가 **`management-postgres`(타 프로젝트)**다(`docker ps`: 9432→5432 management-postgres / 9433 dm-postgres). art-market-place 컨테이너 아님.
+  - `application.yaml` 기대 자격증명 `root/123456789@localhost:9432/market`로 접속 시도 → `FATAL: password authentication failed for user "root"`. root/postgres × 123456789/postgres/root × market/postgres 12조합 전부 인증 실패.
+  - 결론: **프로젝트의 `market` DB는 가용하지 않다**(다른 컨테이너가 9432를 점유). DB가 필요한 테스트는 환경 SKIP.
 
-명령: `cd front && npx tsc --noEmit && npm run build`
+---
 
-- `npx tsc --noEmit` → **TSC_EXIT=0** (타입 에러 없음).
-- `npm run build` (Next.js 14.2.35) → **✓ Compiled successfully**, 17개 라우트 정적/동적 생성 완료.
-  - 신규 라우트 확인: `○ /mypage/addresses` (6.86 kB), `ƒ /mypage/addresses/juso-callback`.
+## 1. 프론트: `npx tsc --noEmit` + `npm run build` — **부분 FAIL (코드 결함)**
 
-### 2. 백엔드 best-effort (release=21)
+### 1-1. `cd front && npx tsc --noEmit` → **FAIL (TSC_EXIT=1)**
 
-#### 2a. clean test-compile — PASS
-명령: `./mvnw -o clean test-compile -Dmaven.compiler.release=21 ...`
-- **BUILD SUCCESS**. main 143개 + test 13개 소스 전량 재컴파일(`javac release 21`).
-- 신규 Address 코드(entity/OwnerType/repository/service/2 controller/3 DTO/advice) + 신규 테스트 2종 참조·문법 정합 확인.
-
-#### 2b. 신규 AC 테스트 (DB 불필요) — PASS
-명령: `./mvnw test ... -Dtest='AddressServiceTest,AddressControllerTest'`
 ```
-Tests run: 4,  Failures: 0, Errors: 0, Skipped: 0 -- AddressControllerTest
-Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 -- AddressServiceTest
-Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
-BUILD SUCCESS
+.next/types/app/mypage/orders/page.ts(8,13): error TS2344: Type 'OmitWithTag<typeof import(".../app/mypage/orders/page"), ...>'
+  does not satisfy the constraint '{ [x: string]: never; }'.
+  Property 'ORDER_STATUS_VIEW' is incompatible with index signature.
+    Type 'Record<OrderStatus, StatusView>' is not assignable to type 'never'.
 ```
-- ADDR-AC-01 ~ ADDR-AC-15 단위/웹 레이어 **전 항목 PASS**. (AddressServiceTest=Mockito, AddressControllerTest=@WebMvcTest → DB 불요.)
 
-#### 2c. 도메인 전체 회귀 (SchemaValidationTest 제외) — PASS (신규+기존 모두 그린)
-명령: `./mvnw test ... -Dtest='!SchemaValidationTest'`
-- 그린: AddressController(4), AddressService(14), TokenGenerateController(3), AuthController(4), TokenService(4), AuthService(4), ProductController(5), ProductService(11), CartController(3), CartService(10), CartMergeService(5).
-- advice 변경(`AuthRestControllerAdvice`에 `ResponseStatusException` 핸들러 추가)이 기존 auth 컨트롤러 테스트(AuthControllerTest/TokenGenerateControllerTest)에 **회귀 없음** 확인.
+- **원인(코드 결함, 환경 무관)**: `front/app/mypage/orders/page.tsx:39`가 `export const ORDER_STATUS_VIEW`를 내보낸다. Next.js App Router **page 모듈은 default 컴포넌트 + 예약 export(config/metadata/generateStaticParams 등)만 허용**한다. 임의 named export는 Next가 생성하는 `.next/types/.../page.ts` 타입 검사에서 거부된다.
+- **영향 범위**: `ORDER_STATUS_VIEW`는 동일 파일 157행에서만 사용(외부 import 0건). 즉 export가 불필요 → `export` 키워드만 제거하면 해소. 다른 page 파일(`[orderId]/page.tsx`, `checkout/page.tsx`, `checkout/success/page.tsx`)은 default-only로 정상.
 
-#### 2d. SchemaValidationTest — SKIP (환경: DB 미접속). 코드 결함 아님.
-명령: `./mvnw test ... -Dtest='SchemaValidationTest'` → BUILD FAILURE
-실패 로그(원문 인용):
+### 1-2. `npm run build` → **PASS (BUILD_EXIT=0)** — 단, 타입오류를 마스킹함
+
 ```
-Cannot create PoolableConnectionFactory (FATAL: password authentication failed for user "root")
+✓ Compiled successfully
+   Skipping validation of types      <-- next.config.mjs: typescript.ignoreBuildErrors: true
+   Skipping linting                  <-- eslint.ignoreDuringBuilds: true
+ ✓ Generating static pages (20/20)
+Route (app): /checkout, /checkout/success, /mypage/orders, /mypage/orders/[orderId] 모두 빌드됨
+```
+
+- `next.config.mjs`가 `typescript.ignoreBuildErrors: true`라서 build는 통과하지만 **1-1의 타입오류를 숨긴다**. 과제 step 1은 `tsc --noEmit` **및** build 둘 다를 게이트로 명시했고, `tsc`가 FAIL이므로 step 1은 **부분 FAIL**로 판정한다(런타임 무해하나 page-export 계약 위반은 정식 결함).
+
+---
+
+## 2. 백엔드 best-effort (JDK21 오버라이드)
+
+### 2-1. `test-compile` → **PASS (exit 0)**
+
+main + test 소스 전부 컴파일 성공. implementer가 인계한 "cart 테스트 컴파일 깨짐 우려"는 현재 main 시그니처에서 **해소된 상태**(test-author 보고대로 두 cart 테스트가 새 시그니처에 이미 맞춰져 있음).
+
+### 2-2. `mvnw test -D...=validate` (full) → **BUILD FAILURE — 단, 실패 2건 모두 환경(DB) 원인**
+
+총계: **Tests run: 89, Failures: 0, Errors: 2, Skipped: 0**.
+
+| 테스트 클래스 | 결과 | 비고 |
+| --- | --- | --- |
+| `order.service.OrderServiceTest` | **PASS 24/24** | ORDER-AC-01~24 전부(Mockito 단위) |
+| `cart.service.CartServiceTest` | **PASS 6/6** | 새 시그니처(비예약·만료없음) |
+| `cart.service.CartMergeServiceTest` | **PASS 5/5** | DELETED 종결·상품상태 불변 |
+| `cart.controller.CartControllerTest` | PASS 3/3 | 회귀 OK |
+| `product.service.ProductServiceTest` | **PASS 11/11** | sell/restore 포함(PRODUCT-AC-13~16) |
+| `product.controller.ProductControllerTest` | PASS 5/5 | 회귀 OK |
+| `auth.*`(Address/Token/Auth svc·ctrl) | PASS 33/33 | 회귀 OK |
+| `SchemaValidationTest` | **ERROR (환경)** | DB 인증 실패로 컨텍스트 미기동 |
+| `ArtMarketPlaceApplicationTests.contextLoads` | **ERROR (환경)** | 동일 원인 |
+
+**실패 2건 근본 원인(서피파이어 리포트 인용)** — 코드 결함 아님:
+```
+Caused by: java.sql.SQLException: Cannot create PoolableConnectionFactory
+  (FATAL: password authentication failed for user "root")
 Caused by: org.postgresql.util.PSQLException: FATAL: password authentication failed for user "root"
-... Failed to initialize JPA EntityManagerFactory ... Unable to open JDBC Connection for DDL execution
+... Unable to build Hibernate SessionFactory [persistence unit: default];
+    Unable to open JDBC Connection for DDL execution
 ```
-- 컨텍스트가 **DB 연결 단계에서 실패** → 스키마 검증(validate) 로직까지 도달 못 함.
-- 원인 = **환경(타 컨테이너가 9432 점유, 프로젝트 계정 인증 실패)**, JPA 매핑 불일치 아님.
-- 따라서 `Address.java` ↔ `_ddl.sql` 정합의 런타임 validate 통과는 **이번 환경에서 미입증**(정적 대조는 3항에서 수행, 일치).
+→ §0의 DB 미가용과 동일. `SchemaValidationTest`는 DDL↔매핑 검증 전에 **연결 자체가 안 돼** 기동 실패. **스키마 정합성은 본 환경에서 미검증(SKIP, 사유: 프로젝트 `market` DB 부재)**.
 
-#### 2e. ArtMarketPlaceApplicationTests — SKIP (환경: DB 미접속). 기존 테스트, 미수정.
-- `Tests run: 1, Errors: 1`. 표면 메시지: `No qualifying bean of type 'AddressRepository'` → 그러나 상위 원인은 **JPA EntityManagerFactory가 DB 미접속으로 미기동** → 모든 JpaRepository 빈 부재(AddressRepository 포함). git상 **미수정 파일**이며 풀 컨텍스트 부팅 = DB 필요. 본 변경의 결함 아님.
+> 정리: 신규/변경 코드 관련 단위·웹슬라이스 테스트는 **전부 PASS(87/87)**. 실패 2건은 100% DB 인증 환경 문제. 코드 결함으로 인한 테스트 실패는 **0건**.
 
----
-
-## 3. 경계면 교차 검증 (API ↔ 문서 ↔ 프론트) — PASS
-
-### 3a. 엔드포인트 경로
-| 기능 | 컨트롤러(`Buyer/SellerAddressController`) | docs/auth/PRD.md | front `addressAPI` |
-| --- | --- | --- | --- |
-| 목록 | `GET /api/{buyers|sellers}/{ownerId}/addresses` | `GET /api/{role}/{ownerId}/addresses` | `list()` → `addressBasePath` |
-| 단건 | `GET .../{addressId}` | 동일 | `get()` |
-| 생성 | `POST ...` (201 CREATED) | 동일 | `create()` (POST) |
-| 수정 | `PUT .../{addressId}` | 동일 | `update()` (PUT) |
-| 삭제 | `DELETE .../{addressId}` | 동일 | `remove()` (DELETE) |
-| 기본지정 | `PATCH .../{addressId}/default` | 동일 | `setDefault()` (PATCH) |
-
-→ 경로·HTTP 메서드·상태코드(생성 201) **완전 일치**. role 분기: 프론트 `isSeller ? "SELLER" : "BUYER"` → `sellers/buyers` 세그먼트 ↔ 백엔드 `OWNER_TYPE` 고정 위임. 일치.
-
-### 3b. 응답 DTO 필드 (`AddressResponse` ↔ front `Address`)
-백엔드 `AddressResponse`: `id, name, recipientName, phoneNumber, zipcode, address1, address2, isDefault, createdAt, updatedAt` (10필드).
-front `Address`: 위 10필드 + `ownerId, ownerType`(2필드 추가).
-- **불일치 항목 1건(경미/비위험):** front `Address`에 `ownerId`/`ownerType`이 있으나 백엔드 응답에는 없음. 직렬화 시 해당 두 필드는 `undefined`로 들어옴.
-  - 영향: 프론트 페이지(`page.tsx`)는 `id/name/recipientName/phoneNumber/zipcode/address1/address2/isDefault`만 사용 → `ownerId/ownerType` 미참조. **런타임 영향 없음**(타입은 `optional`이 아니지만 API 응답을 `as Address[]`로 단언하고 미사용이라 빌드/동작 무탈, 실제 tsc/build PASS).
-  - 권고(비차단): front `Address`의 `ownerId/ownerType`을 optional로 낮추거나 응답 미포함 의도를 주석화. 백엔드가 의도적으로 소유자 식별자를 응답에서 제외(경로로 이미 식별)하는 설계와 정합.
-
-### 3c. 요청 DTO 필드 (`AddressCreate/UpdateRequest` ↔ front `AddressCreate/UpdateRequest`)
-- 필수: `recipientName, phoneNumber, zipcode, address1` (백엔드 `@NotBlank` ↔ PRD `필수` ↔ front trim 후 전송). 일치.
-- 선택: `name, address2`(nullable), `isDefault`(default false). 일치.
-
-### 3d. 스키마 정적 대조 (`Address.java` ↔ `docs/_ddl.sql`)
-`_ddl.sql` `address` 12컬럼 + `idx_address_owner(owner_id, owner_type)`:
-`id IDENTITY PK / name / recipient_name NN / phone_number NN / zipcode NN / address1 NN / address2 / is_default NN / owner_id BIGINT NN / owner_type VARCHAR(10) NN / created_at TS(6) / updated_at TS(6)`.
-- 엔티티 매핑(필드·nullable·타입·길이)과 **1:1 일치**. `member_id` 제거 반영됨.
-- 단, 위 일치는 **정적 대조**다. 런타임 `hbm2ddl=validate` 통과는 DB 미접속으로 미입증(2d 참조).
+### SchemaValidationTest 보강 권고 (실행 못 함 → 정적 교차검토로 대체)
+schema-doc-keeper의 `04_*` §3 매핑표(orders 15컬럼 / order_items 7컬럼, `NUMERIC(19,2)`, `TIMESTAMP(6)`, `uk_orders_toss_order_id`)를 엔티티 대조로 재확인했고 불일치 징후 없음. 단 이는 정적 검토이며 **validate 실행 검증을 대체하지 못한다**. DB 복구 후 `SchemaValidationTest` 단독 재실행 필요.
 
 ---
 
-## 최종 판정
+## 3. 경계면 교차검증 — **PASS (불일치 없음)**
 
-| 게이트 | 판정 |
-| --- | --- |
-| 프론트 tsc + build | **PASS** |
-| 백엔드 clean test-compile (release=21) | **PASS** |
-| 신규 AC 테스트 18건 (ADDR-AC-01~15) | **PASS** |
-| 도메인 전체 회귀 (DB 불요분, 63건) | **PASS** |
-| SchemaValidationTest | **SKIP (DB 미접속 — 환경)** |
-| ArtMarketPlaceApplicationTests | **SKIP (DB 미접속 — 환경, 기존/미수정)** |
-| 표준 게이트 `./mvnw test`(release=25, validate) | **실행 못 함 (JDK 25 부재)** |
-| API↔문서↔프론트 교차 | **PASS** (경미 불일치 1건, 비차단) |
+### 3-1. order: 엔드포인트/상태코드 (Controller ↔ Service ↔ docs/order/PRD.md ↔ front orderAPI)
 
-**조건부 통과(CONDITIONAL PASS).** 코드/테스트/문서/프론트 정합은 입증되었고 신규 18 AC + 기존 회귀 모두 그린이다. 다만 **두 가지는 본 환경에서 입증 불가**다:
-1. JDK 25 표준 게이트 미실행(로컬 JDK 25 부재) — release=21 best-effort로 대체.
-2. 런타임 스키마 validate 미입증(9432가 타 프로젝트 컨테이너에 점유, `market`/`root` 미사용).
+| 항목 | OrderController/Service | docs/order/PRD.md | front | 정합 |
+| --- | --- | --- | --- | --- |
+| POST `/` 생성 | 201 CREATED | 201 | `orderAPI.createFromCart` | OK |
+| POST `/direct` | 201 CREATED | 201 | `orderAPI.createDirect` | OK |
+| POST `/{id}/payments/confirm` | 200 | 200 | `orderAPI.confirmPayment` | OK |
+| GET `/`, GET `/{id}`, POST `/{id}/cancel` | 200 | 일치 | list/get/cancel | OK |
+| 빈 카트 | 400 (OrderService:58) | 400 | message 표면화 | OK |
+| **ORDER-AC-16 예약만료 결제** | **410 GONE** (OrderService:79) | **410 Gone** (PRD L84/L124) | 비고1 | **OK** |
+| **ORDER-AC-08 중복 점유 주문** | **409** (OrderService:166 "already reserved by another order") | **409 Conflict** (PRD L77/L116) | 비고1 | **OK** |
+| ORDER-AC-23 종결상태 취소 | 409 (OrderService:144) | 409 (PRD L131) | — | OK |
+| 금액 불일치 | 400 (OrderService:92) | 400 | — | OK |
 
-## 남은 리스크 / 후속
+- **비고1(중요)**: test-author `03_*` §4가 "PRD는 AC-16을 409로 적었는데 코드는 410"이라는 불일치를 보고했으나, **현재 `docs/order/PRD.md`는 410 Gone으로 정정되어 있음**(L84 동작규칙, L124 AC 표). schema-doc-keeper가 이미 PRD↔코드를 410으로 일치시켰다. **현 시점 불일치 해소됨.**
+- front `orderAPI`는 상태코드를 하드코딩하지 않고 `ApiResponse.header` 성공여부로 분기해 `header.message`를 표면화 → 410/409를 투명 처리(엔드포인트 shape-driven, 정합).
 
-- **R1 (중):** `SchemaValidationTest` 런타임 validate 미입증. `Address.java`↔`_ddl.sql` 정적 대조는 일치하나, 실제 PostgreSQL 스키마와의 검증은 프로젝트 DB(`market-db`) 기동 후 release=25(또는 21) 게이트로 재확인 필요. → 사용자 승인 시 9432 점유 컨테이너 정리 또는 포트 재매핑 후 재실행.
-- **R2 (저, 비차단):** front `Address` 타입의 `ownerId/ownerType`이 백엔드 응답에 없음(미사용이라 무해). optional화 권고.
-- **R3 (저):** JDK 25 미설치로 `release=25` 바이트코드 특이성은 검증 못 함. Java 25 신규 문법/프리뷰 기능을 쓰지 않았다면(현 코드 기준 미사용) 21↔25 컴파일 동등성 리스크는 낮음.
+### 3-2. order: DTO shape (OrderResponse/OrderItemResponse ↔ front Order/OrderItem)
+
+- `OrderResponse` 16필드 ↔ front `Order` 16필드 **1:1 일치**(id, buyerId, status, recipientName, phoneNumber, zipcode, address1, address2?, totalAmount, tossOrderId, tossPaymentKey?, reservationExpiresAt, paidAt?, createdAt, updatedAt?, items). nullable(address2/tossPaymentKey/paidAt/updatedAt)도 양측 일치.
+- `OrderItemResponse` 5필드 ↔ front `OrderItem` 5필드(id, productId, productName, price, quantity) 일치.
+- `OrderStatus` enum(PENDING/PAID/CANCELED/REFUNDED/EXPIRED) ↔ front union 타입 일치.
+
+### 3-3. cart 마이그레이션 (CartService ↔ docs/cart/PRD.md 갱신 AC)
+
+- PRD: "담기 비예약·만료 없는 보관소, 가용성/동시점유는 주문 시점"(L3/L14/L42/L43). CartService에 `reserve`/`expire`/`lock`/`ProductRepository` **부재**, 활성 카트는 `status=ACTIVE`만으로 결정(`findFirstByBuyerIdAndStatusOrderByCreatedAtDesc(.., ACTIVE)`), `touch()`/`getActiveCartProductIds`/`clearActiveCart` 존재 → **정합**.
+- main 전역에서 `expireOldCarts`/`releaseProductReservations`/`extendLock`/`CART_LOCK_DURATION` **0건**(제거 확인).
+- 삭제 AC(03/07/09/12/17/18)·수정 AC(08/10/11/13/15/21) PRD 반영 확인. 단위 테스트가 상품상태 불변·만료 미수행을 `never()`로 단언(test-author 보고와 일치).
+
+### 3-4. product 전이 (Product 엔티티 ↔ docs/product/PRD.md PRODUCT-AC-13~16)
+
+| AC | 코드 | 정합 |
+| --- | --- | --- |
+| AC-13 RESERVED→SOLD_OUT | `sell()` Product.java:131-135 | OK |
+| AC-14 비RESERVED `sell()`→IllegalState, 상태불변 | `sell()` guard:132 | OK |
+| AC-15 SOLD_OUT→ACTIVE | `restoreFromSold()`:138-141 | OK |
+| AC-16 비SOLD_OUT `restoreFromSold()`→무동작(멱등) | `restoreFromSold()` if-guard:139 | OK |
+
+---
+
+## 4. 최종 판정
+
+| 게이트 | 판정 | 근거 |
+| --- | --- | --- |
+| 프론트 `tsc --noEmit` | **FAIL** | `ORDER_STATUS_VIEW` page named-export 계약 위반(코드 결함) |
+| 프론트 `npm run build` | PASS(마스킹) | `ignoreBuildErrors:true`로 타입오류 숨김 |
+| 백엔드 test-compile | PASS | — |
+| 백엔드 단위/웹 테스트(코드 관련) | **PASS 87/87** | OrderServiceTest 24, cart 11, product 16 등 |
+| SchemaValidationTest / contextLoads | **SKIP(환경)** | `market` DB 부재(타 컨테이너 9432 점유, root 인증 실패) |
+| 경계면 교차검증(order/cart/product) | **PASS** | 엔드포인트·상태코드·DTO·AC 전부 일치 |
+
+**종합: 조건부 FAIL.** 코드 결함은 프론트 1건뿐(`tsc` 실패). 백엔드 신규/변경 로직은 환경 한도 내에서 전부 통과했고 교차검증도 일치한다. Harness step이 completed라도 `tsc` FAIL과 DB SKIP이 있으므로 무조건 완료로 처리하지 않는다.
+
+---
+
+## 5. 남은 리스크 / 후속 조치
+
+1. **[코드 결함, 프론트] `front/app/mypage/orders/page.tsx:39`** — `export const ORDER_STATUS_VIEW`의 `export` 제거(파일 내부 전용). 또는 별도 `lib`/모듈로 이동. → **frontend 담당 수정 필요**. (`next.config.mjs`가 `ignoreBuildErrors:true`라 build는 통과하나, 명시적 `tsc` 게이트는 실패하므로 수정 권장.)
+2. **[환경, 차단] DB 미검증** — 프로젝트 `market` DB가 9432에서 가용하지 않아 `SchemaValidationTest`(orders/order_items DDL↔JPA 매핑 정합)와 풀컨텍스트가 실행 불가. **DB 복구(타 컨테이너 정리 또는 art-market-place compose 기동) 후 `SchemaValidationTest` 재실행 필수.** §2 정적 매핑 검토는 보조 근거일 뿐 validate를 대체하지 못함.
+3. **[환경] JDK 25 부재** — 모든 백엔드 검증이 release=21 다운레벨 best-effort. 실제 타깃(25) 컴파일/실행은 미검증. CI/JDK25 환경에서 재확인 권장.
+4. **[정리, 비차단] cart 잔존물** — `CartRepository.findByStatusAndExpiresAtBefore` 등 미사용 파생 메서드 + `cart.expires_at`/`CartStatus.EXPIRED` 물리 잔존(스키마 호환 의도, schema-doc-keeper 위임). 컴파일/동작 무해. 물리 제거는 리더 승인 후 별도 작업.
+5. **[추적성, 비차단]** test-author가 보고한 ORDER-AC-16 PRD↔코드(409 vs 410) 불일치는 현 PRD가 410으로 정정되어 **해소됨**. 회귀 방지 위해 향후 PRD 표/동작규칙 동시 갱신 유지.

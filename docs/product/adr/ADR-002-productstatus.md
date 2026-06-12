@@ -1,7 +1,7 @@
-# ADR-002. 상품 가용성은 ProductStatus 상태 머신으로 관리하고, 예약은 cart와 공유한다
+# ADR-002. 상품 가용성은 ProductStatus 상태 머신으로 관리하고, 예약/판매는 order와 공유한다
 
 - 상태: 적용
-- 범위: product (cart와 공유)
+- 범위: product (C-1 이전: cart와 공유 → C-1 이후: order와 공유)
 
 ## 맥락
 
@@ -18,15 +18,18 @@
   - `activate()` → `ACTIVE` (이미지 이동 성공 후 호출).
   - `markImageFailed()` → `IMAGE_FAILED`, `markImagePending()` → `IMAGE_PENDING`.
   - `reserve()` → `RESERVED`. **단, `active && status == ACTIVE`일 때만 허용**하며 아니면 `IllegalStateException`.
-  - `releaseReservation()` → `active && status == RESERVED`일 때만 `ACTIVE`로 복구.
+  - `releaseReservation()` → `active && status == RESERVED`일 때만 `ACTIVE`로 복구(멱등, 아니면 무동작).
+  - `sell()` → `SOLD_OUT`. **단, `active && status == RESERVED`일 때만 허용**하며 아니면 `IllegalStateException`(결제 완료 연동).
+  - `restoreFromSold()` → `active && status == SOLD_OUT`일 때만 `ACTIVE`로 복구(멱등, 아니면 무동작 — 환불 연동).
   - `isAvailableForCart()` → `active && status == ACTIVE`.
 - 이미지 업로드 흐름과의 관계: 등록 직후 `IMAGE_PENDING` → 커밋 후 이동 성공 시 `activate()`, 실패 시 `markImageFailed()`([`ADR-001-imageupload.md`](ADR-001-imageupload.md)).
 
-## cart와의 공유
+## order와의 공유 (C-1)
 
-- 장바구니 담기/해제는 `CartService`가 `Product.reserve()` / `releaseReservation()`을 직접 호출해 상태를 전이한다.
-- 예약 판단의 단일 기준은 `products.status`(+ 활성 장바구니 `expires_at`)다. cart는 별도 락 컬럼을 두지 않는다([`../../cart/adr/ADR-001-usercart.md`](../../cart/adr/ADR-001-usercart.md)).
-- 즉 product가 상태 머신의 소유자이고, cart는 정의된 전이 메서드를 통해서만 상태를 바꾼다.
+- **C-1(2026-06-12)에서 예약/판매 전이의 호출자가 cart → order로 이전되었다**([`../../order/adr/ADR-002-lockmigration.md`](../../order/adr/ADR-002-lockmigration.md)). 장바구니 담기는 더 이상 상품을 예약하지 않는다.
+- 주문 도메인은 `ProductService`의 예약 API(`reserveForOrder`/`sellForOrder`/`releaseForOrder`/`restoreSoldForOrder`)를 통해서만 `Product`의 전이 메서드(`reserve`/`sell`/`releaseReservation`/`restoreFromSold`)를 호출한다. `Product` 엔티티 직접 조작은 하지 않는다([`../../order/adr/ADR-003-domainboundary.md`](../../order/adr/ADR-003-domainboundary.md)).
+- 예약 판단의 단일 기준은 `products.status`이고, 예약 만료 시각은 주문의 `orders.reservation_expires_at`이 보유한다(cart는 만료 시각을 더 이상 사용하지 않음).
+- 즉 product가 상태 머신의 소유자이고, order는 정의된 전이 메서드를 통해서만 상태를 바꾼다.
 
 ## 근거
 

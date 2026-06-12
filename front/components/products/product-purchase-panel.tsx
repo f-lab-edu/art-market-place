@@ -66,19 +66,13 @@ export function ProductPurchasePanel({ product }: { product: ProductSummary }) {
     }
   }
 
-  const handleBuyNow = async () => {
+  const handleBuyNow = () => {
     if (!available || pending || sellerBlocked) {
       return
     }
-    setPending("buy")
-    try {
-      await addToCart()
-      router.push("/cart")
-    } catch {
-      // apiRequest가 사용자에게 alert로 안내한다.
-    } finally {
-      setPending(null)
-    }
+    // 바로 구매는 카트를 거치지 않고 체크아웃으로 이동한다(?productId → 바로주문 모드).
+    // 비회원은 주문 시 로그인이 필요하므로 checkout 페이지가 안내한다.
+    router.push(`/checkout?productId=${product.productId}`)
   }
 
   return (

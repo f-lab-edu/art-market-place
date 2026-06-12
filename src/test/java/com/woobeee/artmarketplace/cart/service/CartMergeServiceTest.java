@@ -6,7 +6,6 @@ import com.woobeee.artmarketplace.cart.entity.CartStatus;
 import com.woobeee.artmarketplace.cart.event.MemberAuthenticatedEvent;
 import com.woobeee.artmarketplace.cart.repository.CartProductRepository;
 import com.woobeee.artmarketplace.cart.repository.CartRepository;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -23,6 +22,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+/**
+ * 게스트→회원 장바구니 병합 검증.
+ *
+ * <p>cart 락 마이그레이션 후: 카트는 만료 없는 보관소이므로 병합 시 "락 연장(expiresAt)" 개념이
+ * 사라졌다. 종결 게스트 카트는 EXPIRED 가 아니라 DELETED 로 만들고(CART-AC-21 갱신안),
+ * 상품 상태는 어느 분기에서도 변경하지 않는다.
+ */
 @ExtendWith(MockitoExtension.class)
 class CartMergeServiceTest {
     @Mock
@@ -50,7 +56,7 @@ class CartMergeServiceTest {
     // CART-AC-19
     @Test
     void onMemberAuthenticatedIsNoOpWhenGuestCartIsEmpty() {
-        Cart guestCart = guestCartWithId(30L, "guest-token-abc", LocalDateTime.now().plusMinutes(5));
+        Cart guestCart = guestCartWithId(30L, "guest-token-abc");
 
         when(cartRepository.findFirstByGuestTokenAndStatusOrderByCreatedAtDesc("guest-token-abc", CartStatus.ACTIVE))
                 .thenReturn(Optional.of(guestCart));
@@ -68,7 +74,7 @@ class CartMergeServiceTest {
     // CART-AC-20
     @Test
     void onMemberAuthenticatedReOwnsGuestCartWhenNoMemberActiveCart() {
-        Cart guestCart = guestCartWithId(30L, "guest-token-abc", LocalDateTime.now().plusMinutes(5));
+        Cart guestCart = guestCartWithId(30L, "guest-token-abc");
         CartProduct guestProduct = guestCartProductWithId(40L, 30L, 99L);
 
         when(cartRepository.findFirstByGuestTokenAndStatusOrderByCreatedAtDesc("guest-token-abc", CartStatus.ACTIVE))
@@ -90,12 +96,12 @@ class CartMergeServiceTest {
         verify(cartProductRepository, never()).delete(any(CartProduct.class));
     }
 
-    // CART-AC-21
+    // CART-AC-21: 회원 활성 카트가 있으면 게스트 항목을 회원 카트로 이동하되 중복은 1개만 유지하고
+    // 게스트 카트는 DELETED 로 만든다(상품 상태/락 언급 없음).
     @Test
     void onMemberAuthenticatedMovesGuestItemsIntoMemberCartKeepingDuplicatesOnce() {
-        LocalDateTime now = LocalDateTime.now();
-        Cart guestCart = guestCartWithId(30L, "guest-token-abc", now.plusMinutes(5));
-        Cart memberCart = cartWithId(10L, 1L, now.plusMinutes(2));
+        Cart guestCart = guestCartWithId(30L, "guest-token-abc");
+        Cart memberCart = buyerCartWithId(10L, 1L);
 
         // 게스트 항목: 99(회원 카트에 없음 → 이동), 88(회원 카트에 이미 존재 → 게스트 행 삭제로 1개 유지).
         CartProduct guestUnique = guestCartProductWithId(40L, 30L, 99L);
@@ -119,10 +125,9 @@ class CartMergeServiceTest {
         assertThat(guestUnique.getCartId()).isEqualTo(10L);
         // 중복 항목(88)은 게스트 행을 삭제해 1개만 유지한다.
         verify(cartProductRepository).delete(guestDuplicate);
-        // 게스트 카트는 EXPIRED, 회원 카트 락은 now+20분으로 연장(여전히 ACTIVE).
-        assertThat(guestCart.getStatus()).isEqualTo(CartStatus.EXPIRED);
+        // 게스트 카트는 DELETED 로 종결되고, 회원 카트는 ACTIVE 로 유지된다(락 연장 개념 없음).
+        assertThat(guestCart.getStatus()).isEqualTo(CartStatus.DELETED);
         assertThat(memberCart.getStatus()).isEqualTo(CartStatus.ACTIVE);
-        assertThat(memberCart.getExpiresAt()).isAfter(now.plusMinutes(19));
     }
 
     // CART-AC-22
@@ -138,14 +143,14 @@ class CartMergeServiceTest {
         verifyNoInteractions(cartProductRepository);
     }
 
-    private Cart cartWithId(Long cartId, Long buyerId, LocalDateTime expiresAt) {
-        Cart cart = Cart.create(buyerId, expiresAt);
+    private Cart buyerCartWithId(Long cartId, Long buyerId) {
+        Cart cart = Cart.create(buyerId);
         ReflectionTestUtils.setField(cart, "id", cartId);
         return cart;
     }
 
-    private Cart guestCartWithId(Long cartId, String guestToken, LocalDateTime expiresAt) {
-        Cart cart = Cart.createForGuest(guestToken, expiresAt);
+    private Cart guestCartWithId(Long cartId, String guestToken) {
+        Cart cart = Cart.createForGuest(guestToken);
         ReflectionTestUtils.setField(cart, "id", cartId);
         return cart;
     }
