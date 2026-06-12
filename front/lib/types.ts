@@ -131,7 +131,7 @@ export interface ProductSummary {
   material: string
   tags: string[]
   price: number
-  status: "IMAGE_PENDING" | "ACTIVE" | "IMAGE_FAILED"
+  status: "IMAGE_PENDING" | "ACTIVE" | "IMAGE_FAILED" | "RESERVED"
   mainImageKey: string | null
   mainImageUrl: string | null
   thumbnailImageKeys: string[]
@@ -208,4 +208,6 @@ export interface CartResponse {
   createdAt: string
   updatedAt: string
   products: CartProductSummary[]
+  // 게스트 카트 응답에서만 발급/반환된다. 회원 응답에서는 null/누락.
+  guestToken?: string | null
 }

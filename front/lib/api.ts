@@ -579,6 +579,99 @@ export const cartAPI = {
 }
 
 
+// 게스트(비회원) 장바구니 토큰 관리
+// 백엔드가 첫 담기 응답으로 발급한 불투명 토큰을 localStorage에 저장하고,
+// 이후 게스트 카트 요청의 `Guest-Token` 헤더로 전달한다.
+export const guestTokenManager = {
+    get: (): string | null => {
+        if (typeof window === "undefined") {
+            return null
+        }
+        return localStorage.getItem("guestCartToken")
+    },
+    set: (token: string) => {
+        if (typeof window !== "undefined") {
+            localStorage.setItem("guestCartToken", token)
+        }
+    },
+    clear: () => {
+        if (typeof window !== "undefined") {
+            localStorage.removeItem("guestCartToken")
+        }
+    },
+}
+
+const guestHeaders = (): HeadersInit => {
+    const token = guestTokenManager.get()
+    return token ? { "Guest-Token": token } : {}
+}
+
+// 게스트 장바구니 API (`/api/guest/carts`, `Guest-Token` 헤더)
+// 담기 응답에 포함된 guestToken을 저장해 이후 요청에 재사용한다.
+export const guestCartAPI = {
+    getCart: async (): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/guest/carts`, {
+            method: "GET",
+            headers: guestHeaders(),
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니를 가져오는데 실패했습니다.")
+        }
+
+        if (apiResponse.data.guestToken) {
+            guestTokenManager.set(apiResponse.data.guestToken)
+        }
+        return apiResponse.data
+    },
+
+    addProduct: async (productId: number): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/guest/carts`, {
+            method: "POST",
+            headers: guestHeaders(),
+            body: JSON.stringify({ productId }),
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니에 담지 못했습니다.")
+        }
+
+        if (apiResponse.data.guestToken) {
+            guestTokenManager.set(apiResponse.data.guestToken)
+        }
+        return apiResponse.data
+    },
+
+    removeProduct: async (productId: number): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/guest/carts/products/${productId}`, {
+            method: "DELETE",
+            headers: guestHeaders(),
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "상품을 삭제하지 못했습니다.")
+        }
+        return apiResponse.data
+    },
+
+    clearCart: async (): Promise<CartResponse> => {
+        const response = await apiRequest(`/api/guest/carts`, {
+            method: "DELETE",
+            headers: guestHeaders(),
+        })
+
+        const apiResponse: ApiResponse<CartResponse> = await response.json()
+        if (!isApiSuccessful(apiResponse)) {
+            throw new Error(apiResponse.header.message || "장바구니를 비우지 못했습니다.")
+        }
+        return apiResponse.data
+    },
+}
+
+
 type Method = "POST" | "DELETE";
 async function call(method: Method, postId: number, userId?: string) {
     const res = await apiRequest(`/api/back/likes/${postId}`, {

@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { cartAPI, productAPI } from "@/lib/api"
+import { cartAPI, guestCartAPI, guestTokenManager, productAPI } from "@/lib/api"
 import { CartResponse, ProductSummary } from "@/lib/types"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -38,6 +38,8 @@ const isLiveCart = (cart: CartResponse | null) =>
 
 export default function CartPage() {
   const { loading: authLoading, isAuthenticated, memberId } = useAuth()
+  // 회원이 아니면(memberId 없음) 게스트 토큰이 있을 때만 게스트 카트로 동작한다.
+  const [isGuest, setIsGuest] = useState(false)
   const [cart, setCart] = useState<CartResponse | null>(null)
   const [items, setItems] = useState<CartItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -61,13 +63,16 @@ export default function CartPage() {
   }, [])
 
   const loadCart = useCallback(async () => {
-    if (memberId == null) {
+    const guest = memberId == null
+    if (guest && !guestTokenManager.get()) {
       return
     }
     setIsLoading(true)
     setError(null)
     try {
-      const next = await cartAPI.getCart(memberId)
+      const next = guest
+        ? await guestCartAPI.getCart()
+        : await cartAPI.getCart(memberId as number)
       await enrich(next)
     } catch {
       setCart(null)
@@ -82,11 +87,18 @@ export default function CartPage() {
     if (authLoading) {
       return
     }
-    if (!isAuthenticated || memberId == null) {
-      setIsLoading(false)
+    if (memberId != null) {
+      setIsGuest(false)
+      loadCart()
       return
     }
-    loadCart()
+    if (guestTokenManager.get()) {
+      setIsGuest(true)
+      loadCart()
+      return
+    }
+    setIsGuest(false)
+    setIsLoading(false)
   }, [authLoading, isAuthenticated, memberId, loadCart])
 
   const totalPrice = useMemo(
@@ -95,12 +107,17 @@ export default function CartPage() {
   )
 
   const handleRemove = async (productId: number) => {
-    if (!cart?.cartId || memberId == null) {
+    if (!cart?.cartId) {
+      return
+    }
+    if (!isGuest && memberId == null) {
       return
     }
     setPendingProductId(productId)
     try {
-      const next = await cartAPI.removeProduct(memberId, cart.cartId, productId)
+      const next = isGuest
+        ? await guestCartAPI.removeProduct(productId)
+        : await cartAPI.removeProduct(memberId as number, cart.cartId, productId)
       await enrich(next)
     } catch {
       // apiRequest가 사용자에게 alert로 안내한다.
@@ -110,12 +127,17 @@ export default function CartPage() {
   }
 
   const handleClear = async () => {
-    if (!cart?.cartId || memberId == null) {
+    if (!cart?.cartId) {
+      return
+    }
+    if (!isGuest && memberId == null) {
       return
     }
     setIsClearing(true)
     try {
-      const next = await cartAPI.clearCart(memberId, cart.cartId)
+      const next = isGuest
+        ? await guestCartAPI.clearCart()
+        : await cartAPI.clearCart(memberId as number, cart.cartId)
       setCart(next)
       setItems([])
     } catch {
@@ -151,10 +173,10 @@ export default function CartPage() {
       <section className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
         {authLoading || isLoading ? (
           <CartSkeleton />
-        ) : !isAuthenticated || memberId == null ? (
+        ) : memberId == null && !isGuest ? (
           <EmptyState
             title="로그인이 필요합니다"
-            description="장바구니를 보려면 로그인해 주세요."
+            description="장바구니를 보려면 로그인하거나 작품을 담아보세요."
             actionHref="/login"
             actionLabel="로그인"
           />

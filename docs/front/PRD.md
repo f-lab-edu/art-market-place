@@ -24,13 +24,22 @@
 - 통합 검색어(`q`), 작가(`artist`), 태그(`tag`)로 활성 상품을 탐색한다.
 - 목록 이미지는 object key를 직접 조합하지 않고 API가 내려준 presigned URL을 사용한다.
 
+### 상품 상세 (`/products/[productId]`)
+- 홈 상품 카드(이미지·상품명)를 누르면 `/products/{id}` 상세로 이동한다.
+- `GET /api/products/{id}` 응답으로 화면을 구성한다. 백엔드 추가 변경은 없다.
+- 레이아웃: 상단 좌우 2단 — 왼쪽 **이미지 갤러리**(메인+썸네일을 한 배열로 합쳐 좌우 화살표/썸네일로 전환), 오른쪽 **구매 카드**(상품명·작가·가격·상태 배지·태그·바로구매·담기). 하단 스크롤 섹션: 상세 이미지 → 상세 설명 → 분류 표(높이·너비·형태·재질·태그).
+- 상태 배지/버튼: `ACTIVE`만 구매 가능, `RESERVED`는 "예약 중", `IMAGE_PENDING`/`IMAGE_FAILED`는 "판매 준비 중"으로 담기/바로구매를 비활성화한다.
+- **담기**: 로그인 회원(비판매자)은 회원 카트, 비로그인은 게스트 카트(`POST /api/guest/carts`, `Guest-Token`)로 담는다. 판매자 계정은 구매할 수 없다.
+- **바로 구매하기**: 담기 성공 후 `/cart`로 이동한다(실제 주문/결제는 후속 범위).
+
 ### 상품 등록 (판매자)
 - `/products/new`에서 이미지 Presigned URL 발급 → 스토리지 직접 `PUT` 업로드 → temp image key로 `POST /api/products` 호출 순서로 등록한다.
 - 텍스트 입력 draft는 `localStorage`에 1시간 TTL로 저장하고 등록 성공 시 삭제한다(파일 입력은 복원하지 않음).
 
 ### 장바구니 (구매자)
 - 홈 상품 카드의 **담기** 버튼으로 상품을 장바구니에 담는다. 담기는 `cartId=0`(현재 활성 장바구니)으로 `POST /api/buyers/{buyerId}/carts/0`을 호출한다. 담기 버튼은 로그인한 비판매자에게만 노출한다.
-- `/cart`에서 `GET /api/buyers/{buyerId}/carts/0`으로 현재 장바구니를 조회한다. 카트 응답에는 `productId`만 있으므로 각 항목을 `GET /api/products/{id}`로 보강해 이름·가격·이미지를 표시한다.
+- 비회원(게스트)은 상품 상세 페이지에서 담을 수 있으며, 게스트 카트(`/api/guest/carts`, `Guest-Token`)로 동작한다. 게스트 토큰은 첫 담기 응답에서 발급받아 `localStorage`에 저장하고 이후 요청 헤더로 전달한다.
+- `/cart`는 로그인 회원이면 `GET /api/buyers/{buyerId}/carts/0`, 게스트 토큰 보유 시 `GET /api/guest/carts`로 현재 장바구니를 조회한다. 카트 응답에는 `productId`만 있으므로 각 항목을 `GET /api/products/{id}`로 보강해 이름·가격·이미지를 표시한다.
 - 예약 락 만료(20분)까지 남은 시간을 카운트다운으로 보여주고, 만료되면 장바구니를 재조회한다.
 - 개별 상품 삭제(`DELETE .../products/{productId}`)와 전체 비우기(`DELETE .../carts/{cartId}`, 확인 다이얼로그)를 제공한다.
 - 담기 충돌(409, 다른 장바구니 예약 중)·담을 수 없는 상태(400)·미존재(404)는 `apiRequest`의 안내(alert)로 처리한다. 상세 규칙은 [`../cart/PRD.md`](../cart/PRD.md).
@@ -47,7 +56,7 @@
 
 ## 범위와 제약
 
-- 현재 화면 범위: 홈/상품 탐색, 상품 등록, 로그인·회원가입·로그아웃, 블로그 목록/상세, Google callback, (작업 중) chat.
+- 현재 화면 범위: 홈/상품 탐색, 상품 상세, 상품 등록, 로그인·회원가입·로그아웃, 장바구니(회원·게스트), 블로그 목록/상세, Google callback, (작업 중) chat.
 - 다크/라이트 모드 전환(`next-themes`)을 제공한다.
 - `API_BASE_URL`은 `NEXT_PUBLIC_API_BASE_URL`이 없으면 `http://localhost:8000`.
 - 빌드 검증은 `cd front && npm run build`. `next/font`의 Google Fonts 조회로 네트워크 차단 시 빌드가 실패할 수 있다.

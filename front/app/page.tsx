@@ -349,7 +349,7 @@ function ProductCard({ product }: { product: ProductSummary }) {
 
   return (
     <article className="group self-start overflow-hidden rounded-md border bg-background">
-      <div className="aspect-[4/5] bg-muted">
+      <Link href={`/products/${product.productId}`} className="block aspect-[4/5] bg-muted">
         {src ? (
           <img
             src={src}
@@ -362,12 +362,15 @@ function ProductCard({ product }: { product: ProductSummary }) {
             이미지 없음
           </div>
         )}
-      </div>
+      </Link>
       <div className="space-y-2 p-3">
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+          <Link
+            href={`/products/${product.productId}`}
+            className="min-w-0 flex-1 truncate text-sm font-semibold hover:underline"
+          >
             {product.name || "상품명 없음"}
-          </p>
+          </Link>
           <p className="shrink-0 text-sm font-semibold">
             {formatPrice(product.price)}
           </p>
